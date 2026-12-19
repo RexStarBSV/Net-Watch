@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Question or idea
+    url: https://github.com/RexStarBSV/Net-Watch/discussions
+    about: Ask questions and talk things over in Discussions.
+  - name: Security problem
+    url: https://github.com/RexStarBSV/Net-Watch/security/advisories/new
+    about: Report security problems privately here, not in a public issue.

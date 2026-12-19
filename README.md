@@ -1,0 +1,152 @@
+# Net Watch
+
+<table align="center">
+  <tr>
+    <td align="center" width="240">
+      <img src="docs/images/netwatch-icon.png" width="96" alt="Net Watch app icon: blue circle with a light blue radar target"><br>
+      <b>Net Watch</b><br>watches your connection
+    </td>
+    <td align="center" width="240">
+      <img src="docs/images/netwatch-fix-icon.png" width="96" alt="Net Watch Fix app icon: orange circle with a light blue radar target"><br>
+      <b>Net Watch Fix</b><br>the companion your Samsung routine listens for
+    </td>
+  </tr>
+</table>
+
+<table align="center">
+  <tr>
+    <td align="center" width="160">
+      <img src="docs/images/tray-watching.png" width="48" alt="Status bar icon while watching: three white concentric rings"><br>
+      Watching
+    </td>
+    <td align="center" width="160">
+      <img src="docs/images/tray-lost.png" width="48" alt="Status bar icon when the connection is lost: the rings with a cut on the right"><br>
+      Connection lost
+    </td>
+  </tr>
+</table>
+
+Net Watch is a small Android app that tells you when your phone's internet connection has been lost, and can optionally fix it for you. It has no ads, no analytics and no INTERNET permission, so it cannot use the network itself. The log can be shared as plain text through the Android share sheet, but only when you press Share.
+
+## Who it is for
+
+- Android users who keep a VPN on all the time with a kill switch (for example Proton VPN's "Always-on VPN" and "Block connections without VPN"), especially on the move, driving, commuting or travelling, where the phone hands over between cell towers.
+- People who rely on a mobile-only connection, with no Wi-Fi to fall back on.
+
+## The problem
+
+When the phone moves to a new cell tower, or the mobile link stalls, the VPN can keep showing "connected" while nothing gets through. With the kill switch on, every app is cut off, silently, and stays stranded until you notice and toggle airplane mode or mobile data yourself. Android reports the VPN as fine, so nothing warns you.
+
+## The gap it fills
+
+Android and VPN apps watch the VPN, not the link underneath it. Net Watch watches the real cell or Wi-Fi link under the VPN and tells you within seconds when it is stranded. It keeps a private log of outages. On Samsung phones it can fix the problem with one tap, or automatically, through a routine you set up yourself, with no root, no extra privileges, no Wi-Fi and no network access of its own.
+
+## What it is not
+
+Not a VPN, not a speed test. It sends nothing anywhere, and it does not change your VPN settings.
+
+## Why it exists
+
+With an Android VPN such as Proton VPN and its kill switch turned on, moving between cell towers can leave your connection stranded. The kill switch keeps blocking traffic, the VPN does not always reconnect on its own, and Android may still show the VPN as connected. You notice only when a page will not load. Toggling mobile data or airplane mode usually makes the phone and the VPN app reconnect, but it means noticing the problem first and then digging through settings.
+
+Net Watch notices for you, tells you, and on a Samsung phone can trigger the toggle for you.
+
+## What it does
+
+- Watches the default network and the real networks underneath a VPN. If the VPN is up but the link below it is gone or stuck, that counts as lost.
+- While airplane mode is on, and while a routine fix runs, a loss is not an outage and raises no alert. After a wait you choose (none, 5, 10 or 30 seconds; the default is 10) it posts one notice per outage: "Network connection lost". With no wait, short drops will raise alerts.
+- The notice has a button. On a Samsung phone with the routine set up, **Go** opens the small Net Watch Fix app, and your Samsung routine turns airplane mode on for a few seconds so the phone registers on the cell network again. On any other phone, or without the routine, the button opens the system network panel.
+- Optional **automatic fix** (off by default, Samsung routine only): once the wait has passed, Net Watch opens Net Watch Fix for you. At most 3 runs an hour, a 5 minute pause that doubles after each failed run, and it is skipped during a call or when airplane mode is already on. In the background it needs the optional "appear on top" permission.
+- Net Watch never assumes a fix worked: it keeps watching and logs "back in N s" or "no change".
+- A **connection log** of events (lost, restored with the outage length, brief drops, fix attempts and their outcome, airplane mode on and off, watching started or stopped, start at boot). Airplane mode is never counted as an outage.
+- Only a small tray icon shows while watching.
+
+Net Watch does not control your VPN app.
+
+## Compatibility
+
+| | Works on |
+|---|---|
+| Watching, alerts, connection log, Network settings button | Android 10 and newer, any maker |
+| Go button and automatic fix through a routine | Samsung phones with Modes and Routines (One UI), plus the Net Watch Fix app |
+| Built for | Android 15 (target), checked to build against Android 16 |
+| Tested on | Samsung Galaxy S24 Ultra, Android 15 (One UI). Other phones and versions are expected to work but have not been tested. |
+
+On other makers the app works as an alert and a log, with a button to the system network panel. Some makers (Samsung, Xiaomi and others) stop background apps to save battery: set Net Watch's battery use to "Unrestricted" so it keeps watching.
+
+On Android 15 the screens are drawn edge to edge; Net Watch pads its screens for the status bar, cutout and navigation bar so nothing sits underneath them.
+
+## Samsung routine fix
+
+Android does not let an app switch airplane mode or mobile data itself. On a Samsung phone a Modes and Routines routine can do it for Net Watch. This needs the second APK, Net Watch Fix, which has no permissions at all. In the app, see "Samsung routine setup guide".
+
+This works only on Samsung phones with Modes and Routines. Menu names can differ between One UI versions.
+
+How it works: Net Watch Fix is a tiny second app with its own icon (orange). When it opens, a Samsung routine turns airplane mode on. When it closes a few seconds later, Samsung undoes that, so the phone reconnects to the cell network. Net Watch does not assume this worked: it keeps watching and writes the outcome in the connection log. The main Net Watch app does not trigger the routine, only Net Watch Fix does.
+
+### Setup
+
+1. Install both APKs: Net Watch and Net Watch Fix.
+2. Open Modes and routines: Settings, Modes and routines, Routines tab.
+3. Tap + to add a routine.
+4. Under If, tap Add what will trigger this routine, choose "App opened", then choose Net Watch Fix (the orange icon, its own app, not "Net Watch"). Tap Done.
+5. Under Then, tap Add what this routine will do, choose "Airplane mode" and set it to On. Add nothing else. Tap Done.
+6. Open the routine's settings and set "When routine ends" to "Return to status before routine ran".
+7. Save it with a name such as "Net Watch fix". Make sure the routine switch is on.
+8. Test it with the Test button in the app's Samsung routine setup guide: airplane mode should turn on, and turn off again when Net Watch Fix closes by itself after a few seconds.
+9. In Net Watch, leave Fix method on Automatic. The Go button on the notice, and the automatic fix if you turn it on, will then start Net Watch Fix. If Net Watch Fix is not installed, Go opens the Network settings panel instead.
+
+### Notes
+
+Opening Net Watch Fix is harmless if no routine exists. Automatic runs are limited to 3 an hour with a growing pause after failures, and are skipped during a call or when airplane mode is already on. Android does not let an app start another app from the background unless it has the optional permission "Allow Net Watch to appear on top" (a button on the main screen). Net Watch never draws anything on top of other apps. Without that permission the automatic fix only tells you to tap Go. The automatic fix has been tested with the phone unlocked. Net Watch Fix is set to show over the lock screen without unlocking the phone; how that behaves with a locked phone is still to be confirmed on a phone.
+
+## Permissions and privacy
+
+| Permission | Why |
+|---|---|
+| ACCESS_NETWORK_STATE | see whether the connection is up |
+| POST_NOTIFICATIONS | show the notices |
+| FOREGROUND_SERVICE, FOREGROUND_SERVICE_SPECIAL_USE | keep watching in the background |
+| RECEIVE_BOOT_COMPLETED | optional start when the phone starts |
+| SYSTEM_ALERT_WINDOW | optional, you grant it: lets the automatic fix start Net Watch Fix from the background. Net Watch never draws an overlay |
+
+There is no INTERNET permission. Settings and the log stay in the app's private storage, and are excluded from Android backup and device-to-device transfer.
+
+### The connection log
+
+The log records events only, not a constant poll. Each entry has the local time, an event and a short detail such as "Wi-Fi lost". It never records locations, network names (SSIDs), cell IDs or IP addresses. It keeps at most 30 days and 2,000 entries, whichever comes first, and drops the oldest. The log screen groups entries by day with a summary (outages and total time offline), and has Clear (with a confirmation) and Share (plain text, only when you press it).
+
+## Limits
+
+- Swiping away the quiet "Net Watch" notice also hides its tray icon on Android 14 and newer. Watching carries on; the icon returns when watching restarts. Leave the notice in the shade if you want the icon.
+- The routine fix works only on Samsung phones with Modes and Routines, and depends on Samsung undoing the routine's action when Net Watch Fix closes.
+- Android may refuse to start another app from the background; without the optional "appear on top" permission the automatic fix only tells you to tap Go.
+- Airplane mode briefly disconnects Bluetooth devices.
+- It cannot tell why a connection died, only that it did.
+
+## Build
+
+You need a JDK 17 and the Android SDK (platform 36). From the project folder:
+
+```
+./gradlew test
+./gradlew assembleRelease
+```
+
+This builds two APKs: `app` (Net Watch) and `fix` (Net Watch Fix). Without signing settings the release build is unsigned, so a fresh clone builds. To sign, set `NETWATCH_KEYSTORE`, `NETWATCH_KEY_ALIAS`, `NETWATCH_STORE_PASSWORD` and `NETWATCH_KEY_PASSWORD` as environment variables or in `~/.gradle/gradle.properties`; both APKs must use the same key, and the keystore must stay outside the repository. Releases are signed with v2 and v3 signatures. Dependencies are pinned by checksum in `gradle/verification-metadata.xml`, and the Gradle wrapper is pinned by checksum. Net Watch has no runtime libraries beyond the Android platform and the Kotlin standard library. `tools/render_icons.py` regenerates the images in `docs/images/` from the apps' own vector drawables.
+
+## Getting help
+
+- Questions and ideas: use Discussions on the GitHub repository.
+- Bugs: open an Issue and fill in the template (phone, Android version, Net Watch version, VPN app, whether the routine is set up, and the relevant part of the connection log, with anything personal removed).
+- Security problems: report them privately, see below.
+
+## Security
+
+Please report vulnerabilities privately through the repository's Security tab ("Report a vulnerability"), or by email as described in [SECURITY.md](SECURITY.md). Do not post them as public issues.
+
+Contributions are welcome, see [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## License
+
+MIT, see LICENSE. Copyright 2026 RexStarBSV.

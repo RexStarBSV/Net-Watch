@@ -1,0 +1,219 @@
+package io.github.rexstarbsv.netwatch
+
+import android.Manifest
+import android.app.Activity
+import android.graphics.Typeface
+import android.os.Build
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.view.View
+import android.view.ViewGroup
+import android.widget.*
+import java.text.DateFormat
+import java.util.Date
+
+class MainActivity : Activity() {
+    private lateinit var status: TextView
+    private lateinit var notif: TextView
+    private lateinit var vpnText: TextView
+    private var autoSwitch: Switch? = null
+    private var companionText: TextView? = null
+    private var overlayText: TextView? = null
+    private var methodSetting = FixMethod.DEFAULT
+    private val samsung = FixMethod.isSamsung(Build.MANUFACTURER)
+    private val handler = Handler(Looper.getMainLooper())
+    private val tick = object : Runnable {
+        override fun run() { refresh(); handler.postDelayed(this, 1000) }
+    }
+
+    private val AUTO_TEXT = "Fix it automatically: after the wait, open Net Watch Fix so your Samsung routine turns airplane mode on " +
+        "for a few seconds. At most 3 times an hour, the pause grows after each failure; skipped during a call. " +
+        "Needs 'appear on top' to work in the background."
+
+    override fun onCreate(b: Bundle?) {
+        super.onCreate(b)
+        Channels.ensure(this)
+        requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
+        val pad = (16 * resources.displayMetrics.density).toInt()
+        val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(pad, pad, pad, pad) }
+
+        root.addView(TextView(this).apply {
+            text = "Net Watch"; textSize = 30f; setTypeface(typeface, Typeface.BOLD)
+        })
+        status = TextView(this).apply { textSize = 22f }
+        root.addView(status, lp(pad / 2))
+
+        root.addView(Switch(this).apply {
+            text = "Watch the connection"
+            isChecked = Prefs.watching(this@MainActivity)
+            setOnCheckedChangeListener { _, on ->
+                Prefs.setWatching(this@MainActivity, on)
+                if (on) WatchService.start(this@MainActivity) else WatchService.stop(this@MainActivity)
+                handler.postDelayed({ refresh() }, 300)
+            }
+        }, lp(pad))
+
+        root.addView(TextView(this).apply { text = "Wait this long before telling me" }, lp(pad))
+        val options = intArrayOf(0, 5, 10, 30)
+        val spin = Spinner(this)
+        spin.adapter = themedAdapter(options.map { if (it == 0) "No wait" else "$it seconds" })
+        spin.setSelection(options.indexOf(Prefs.graceSec(this)).coerceAtLeast(0))
+        val hint = TextView(this).apply {
+            text = "With no wait, short drops will raise alerts."
+            visibility = if (Prefs.graceSec(this@MainActivity) == 0) View.VISIBLE else View.GONE
+        }
+        spin.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(p: AdapterView<*>?, v: View?, pos: Int, id: Long) {
+                hint.visibility = if (options[pos] == 0) View.VISIBLE else View.GONE
+                if (options[pos] != Prefs.graceSec(this@MainActivity)) {
+                    Prefs.setGraceSec(this@MainActivity, options[pos])
+                    WatchService.refreshGrace(this@MainActivity)
+                }
+            }
+            override fun onNothingSelected(p: AdapterView<*>?) {}
+        }
+        root.addView(spin)
+        root.addView(hint)
+
+        root.addView(Switch(this).apply {
+            text = "Start when the phone starts"
+            isChecked = Prefs.onBoot(this@MainActivity)
+            setOnCheckedChangeListener { _, on -> Prefs.setOnBoot(this@MainActivity, on) }
+        }, lp(pad))
+
+        if (samsung) addSamsungSection(root, pad)
+        else root.addView(TextView(this).apply {
+            text = "On this phone the Network settings button opens the system panel when the connection is lost."
+        }, lp(pad))
+
+        vpnText = TextView(this)
+        root.addView(vpnText, lp(pad))
+        notif = TextView(this)
+        root.addView(notif, lp(pad))
+        root.addView(Button(this).apply {
+            text = "Notification settings"
+            setOnClickListener {
+                startActivity(android.content.Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                    .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, packageName))
+            }
+        }, lp(pad / 2))
+        root.addView(Button(this).apply {
+            text = "Connection log"
+            setOnClickListener { startActivity(android.content.Intent(this@MainActivity, LogActivity::class.java)) }
+        }, lp(pad / 2))
+        root.addView(Button(this).apply {
+            text = "Network settings"
+            setOnClickListener { WatchService.openSettings(this@MainActivity) }
+        }, lp(pad / 2))
+
+        root.addView(TextView(this).apply {
+            text = "Android does not let an app switch airplane mode or mobile data itself. On Samsung phones, a routine does it " +
+                "for Net Watch: see the Samsung routine setup guide. On other phones, the Network settings button opens the system panel."
+        }, lp(pad))
+
+        val scroll = ScrollView(this).apply { addView(root) }
+        setContentView(scroll)
+        Ui.fitSystemBars(scroll, root, pad)
+        if (Prefs.watching(this) && !WatchService.running) WatchService.start(this)
+    }
+
+    /** The routine method and its settings; shown on Samsung phones only. */
+    private fun addSamsungSection(root: LinearLayout, pad: Int) {
+        root.addView(TextView(this).apply { text = "Fix method" }, lp(pad))
+        val methods = listOf(FixMethod.DEFAULT, FixMethod.PANEL)
+        val mSpin = Spinner(this)
+        mSpin.adapter = themedAdapter(listOf("Automatic: Samsung routine if Net Watch Fix is installed, else Network settings",
+            "Network settings panel only"))
+        methodSetting = AutoPrefs.method(this)
+        mSpin.setSelection(methods.indexOf(methodSetting).coerceAtLeast(0))
+        mSpin.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(p: AdapterView<*>?, v: View?, pos: Int, id: Long) {
+                methodSetting = methods[pos]; AutoPrefs.setMethod(this@MainActivity, methods[pos])
+            }
+            override fun onNothingSelected(p: AdapterView<*>?) {}
+        }
+        root.addView(mSpin)
+        root.addView(Button(this, null, android.R.attr.borderlessButtonStyle).apply {
+            text = "Samsung routine setup guide"
+            setOnClickListener { startActivity(android.content.Intent(this@MainActivity, GuideActivity::class.java)) }
+        }, lp(pad / 4))
+        companionText = TextView(this); root.addView(companionText, lp(pad / 2))
+        overlayText = TextView(this); root.addView(overlayText, lp(pad / 2))
+        root.addView(Button(this, null, android.R.attr.borderlessButtonStyle).apply {
+            text = "Allow Net Watch to appear on top (optional)"
+            setOnClickListener {
+                startActivity(android.content.Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                    android.net.Uri.parse("package:$packageName")))
+            }
+        }, lp(pad / 4))
+        root.addView(TextView(this).apply { text = "Net Watch Fix stays open for" }, lp(pad / 2))
+        val holds = intArrayOf(2, 3, 4, 5, 6, 8, 10)
+        val hSpin = Spinner(this)
+        hSpin.adapter = themedAdapter(holds.map { "$it seconds" })
+        hSpin.setSelection(holds.indexOf(AutoPrefs.holdSec(this)).let { if (it < 0) 1 else it })
+        hSpin.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(p: AdapterView<*>?, v: View?, pos: Int, id: Long) { AutoPrefs.setHoldSec(this@MainActivity, holds[pos]) }
+            override fun onNothingSelected(p: AdapterView<*>?) {}
+        }
+        root.addView(hSpin)
+        autoSwitch = Switch(this).apply {
+            text = AUTO_TEXT
+            isChecked = AutoPrefs.auto(this@MainActivity)
+            setOnCheckedChangeListener { _, on -> AutoPrefs.setAuto(this@MainActivity, on) }
+        }
+        root.addView(autoSwitch, lp(pad))
+    }
+
+    private fun themedAdapter(labels: List<String>): ArrayAdapter<String> {
+        val tv = android.util.TypedValue()
+        theme.resolveAttribute(android.R.attr.textColorPrimary, tv, true)
+        val color = if (tv.resourceId != 0) resources.getColorStateList(tv.resourceId, theme).defaultColor else tv.data
+        return object : ArrayAdapter<String>(this, android.R.layout.simple_spinner_item, labels) {
+            init { setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item) }
+            override fun getView(pos: Int, v: View?, parent: ViewGroup) =
+                (super.getView(pos, v, parent) as TextView).also { it.setTextColor(color) }
+            override fun getDropDownView(pos: Int, v: View?, parent: ViewGroup) =
+                (super.getDropDownView(pos, v, parent) as TextView).also { it.setTextColor(color) }
+        }
+    }
+
+    private fun lp(top: Int) = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        .apply { topMargin = top }
+
+    private fun refresh() {
+        val since = WatchService.state
+        if (samsung) {
+            val installed = FixApp.installed(this)
+            val canAuto = FixMethod.canAutomate(FixMethod.resolve(methodSetting, true, installed))
+            companionText?.text = if (installed) "Net Watch Fix app: installed."
+                else "Net Watch Fix app: not installed. For the Samsung routine method, install the Net Watch Fix APK the same way as this one. Until then Go opens the Network settings panel."
+            overlayText?.text = if (android.provider.Settings.canDrawOverlays(this)) "Appear on top: allowed. The automatic fix can start Net Watch Fix from the background."
+                else "Appear on top: not allowed. The automatic fix will only tell you to tap Go."
+            // The saved choice is kept; the switch just cannot be used (and nothing runs) until the routine method can work.
+            autoSwitch?.isEnabled = canAuto
+            autoSwitch?.text = AUTO_TEXT + if (canAuto) "" else " (needs the Samsung routine method and Net Watch Fix installed)"
+        }
+        val cmgr = getSystemService(android.net.ConnectivityManager::class.java)
+        val vpn = cmgr.getNetworkCapabilities(cmgr.activeNetwork)?.hasTransport(android.net.NetworkCapabilities.TRANSPORT_VPN) == true
+        vpnText.text = if (vpn) "VPN: active. Net Watch also checks the connection underneath it, so a stuck cell link is noticed even if the VPN still looks up."
+            else "VPN: none"
+        val nm = getSystemService(android.app.NotificationManager::class.java)
+        val imp = nm.getNotificationChannel(Channels.ALERT)?.importance
+        notif.text = (if (nm.areNotificationsEnabled()) "Notifications: on" else "Notifications: OFF, you will not be told") +
+            ". Alert channel: " + when (imp) {
+                null -> "not created yet"
+                android.app.NotificationManager.IMPORTANCE_NONE -> "OFF"
+                android.app.NotificationManager.IMPORTANCE_HIGH, android.app.NotificationManager.IMPORTANCE_MAX -> "pops up"
+                else -> "quiet (it will not pop up)"
+            } + "."
+        status.text = when {
+            !WatchService.running -> "Not watching"
+            since == null -> WatchService.note ?: "Connected"
+            else -> "Connection lost since " + DateFormat.getTimeInstance().format(Date(since))
+        }
+    }
+
+    override fun onResume() { super.onResume(); handler.post(tick) }
+    override fun onPause() { super.onPause(); handler.removeCallbacks(tick) }
+}
