@@ -96,6 +96,19 @@ How it works: Net Watch Fix is a tiny second app with its own icon (orange). Whe
 8. Test it with the Test button in the app's Samsung routine setup guide: airplane mode should turn on, and turn off again when Net Watch Fix closes by itself after a few seconds.
 9. In Net Watch, leave Fix method on Automatic. The Go button on the notice, and the automatic fix if you turn it on, will then start Net Watch Fix. If Net Watch Fix is not installed, Go opens the Network settings panel instead.
 
+### Keep Bluetooth connected during a fix
+
+By default, airplane mode turns Bluetooth off, so a fix would drop your earbuds or watch for a few seconds. Android can remember that you want Bluetooth to stay on in airplane mode. Teach it once with a second routine:
+
+1. In Modes and routines, tap + to add a routine.
+2. Under If, choose "Start manually".
+3. Under Then, add these four actions in this order: Airplane mode On, Bluetooth On, Airplane mode Off, Bluetooth Off.
+4. Save it with a name such as "Net Watch Bluetooth setup", then tap its play button once.
+
+Android shows a notice, "Keeping Bluetooth on": Bluetooth will now stay on while airplane mode is on. The last action leaves Bluetooth off for everyday use, as before; whenever you turn it on yourself, the next fix keeps it on and your device stays connected.
+
+The choice survives a restart. Run the routine again after a factory reset, or if you turn Bluetooth off yourself while airplane mode is on (Android then learns the opposite). You can also do the same four steps by hand instead of with a routine. Do not add these steps to the Net Watch fix routine itself: it would turn Bluetooth off after every fix.
+
 ### Notes
 
 Opening Net Watch Fix is harmless if no routine exists. Automatic runs are limited to 3 an hour with a growing pause after failures, and are skipped during a call or when airplane mode is already on. Android does not let an app start another app from the background unless it has the optional permission "Allow Net Watch to appear on top" (a button on the main screen). Net Watch never draws anything on top of other apps. Without that permission the automatic fix only tells you to tap Go. The automatic fix has been tested with the phone unlocked. Net Watch Fix is set to show over the lock screen without unlocking the phone; how that behaves with a locked phone is still to be confirmed on a phone.
