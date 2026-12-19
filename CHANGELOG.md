@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.1
+
+- The tray icon stays while watching: swiping the quiet notice away puts it straight back, silently (Android shows no tray icon without its notice). Opening Net Watch also restores it. Before, a swiped notice stayed gone, with no icon, until watching restarted.
+
 ## 1.0.0 (first public release)
 
 - Watches the default network and tells you when the connection is lost, after a wait you choose (none, 5, 10 or 30 seconds; the default is 10).

@@ -118,7 +118,7 @@ The log records events only, not a constant poll. Each entry has the local time,
 
 ## Limits
 
-- Swiping away the quiet "Net Watch" notice also hides its tray icon on Android 14 and newer. Watching carries on; the icon returns when watching restarts. Leave the notice in the shade if you want the icon.
+- The tray icon belongs to the quiet "Net Watch" notice: Android shows no icon without it. If you swipe the notice away, Net Watch puts it back at once, silently, so the icon stays while watching. To remove both, turn watching off.
 - The routine fix works only on Samsung phones with Modes and Routines, and depends on Samsung undoing the routine's action when Net Watch Fix closes.
 - Android may refuse to start another app from the background; without the optional "appear on top" permission the automatic fix only tells you to tap Go.
 - Airplane mode briefly disconnects Bluetooth devices.

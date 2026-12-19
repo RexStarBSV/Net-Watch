@@ -115,7 +115,6 @@ class MainActivity : Activity() {
         val scroll = ScrollView(this).apply { addView(root) }
         setContentView(scroll)
         Ui.fitSystemBars(scroll, root, pad)
-        if (Prefs.watching(this) && !WatchService.running) WatchService.start(this)
     }
 
     /** The routine method and its settings; shown on Samsung phones only. */
@@ -214,6 +213,10 @@ class MainActivity : Activity() {
         }
     }
 
-    override fun onResume() { super.onResume(); handler.post(tick) }
+    override fun onResume() {
+        super.onResume()
+        if (Prefs.watching(this)) WatchService.start(this)
+        handler.post(tick)
+    }
     override fun onPause() { super.onPause(); handler.removeCallbacks(tick) }
 }

@@ -114,7 +114,15 @@ class WatchService : Service() {
         handler.postDelayed({ recompute() }, LinkState.STARTUP_WAIT_MS)
     }
 
-    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int = START_STICKY
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        // Each start puts the notice back: after a swipe (the delete intent) and when the app is opened.
+        try {
+            startForeground(ID_WATCH, watchNotification(iconLost), ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
+        } catch (e: IllegalStateException) {
+            Log.w("NetWatch", "cannot show the notice now: " + e.message)
+        }
+        return START_STICKY
+    }
 
     private fun watchNotification(lost: Boolean): Notification =
         Notification.Builder(this, Channels.WATCH)
@@ -125,6 +133,8 @@ class WatchService : Service() {
             .setVisibility(Notification.VISIBILITY_SECRET)
             .setCategory(Notification.CATEGORY_SERVICE)
             .setContentIntent(PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE))
+            // Swiping the notice away starts this running service again, which puts the notice and its icon straight back.
+            .setDeleteIntent(PendingIntent.getService(this, 5, Intent(this, WatchService::class.java), PendingIntent.FLAG_IMMUTABLE))
             .build()
 
     private fun methodNow() = FixMethod.resolve(AutoPrefs.method(this), FixMethod.isSamsung(Build.MANUFACTURER), FixApp.installed(this))
