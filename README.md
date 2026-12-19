@@ -150,3 +150,11 @@ Contributions are welcome, see [CONTRIBUTING.md](CONTRIBUTING.md).
 ## License
 
 MIT, see LICENSE. Copyright 2026 RexStarBSV.
+
+## Screens
+
+<p align="center">
+  <img src="docs/images/screen-main.png" width="300" alt="Net Watch main screen: Connected, watching on, no wait, start when the phone starts, automatic Samsung routine fix">
+  &nbsp;
+  <img src="docs/images/screen-log.png" width="300" alt="Net Watch connection log: two routine fixes, airplane mode on for one to two seconds, the connection back in the same time">
+</p>
