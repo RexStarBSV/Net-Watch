@@ -111,6 +111,7 @@ class MainActivity : Activity() {
             text = "Android does not let an app switch airplane mode or mobile data itself. On Samsung phones, a routine does it " +
                 "for Net Watch: see the Samsung routine setup guide. On other phones, the Network settings button opens the system panel."
         }, lp(pad))
+        root.addView(Ui.versionView(this), lp(pad))
 
         val scroll = ScrollView(this).apply { addView(root) }
         setContentView(scroll)

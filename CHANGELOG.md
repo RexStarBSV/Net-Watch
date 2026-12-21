@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.0.2
+
+- The connection log now records "Mobile data: on/off" and "Wi-Fi: on/off" when those settings change, and "Mobile data network: gone/back" when the mobile network disappears or returns. A change made during airplane mode or a Net Watch fix is marked as such. Events only: no network names, addresses or places.
+- Turning mobile data off yourself is no longer treated as an outage: if mobile data is switched off and no other network is up (including Wi-Fi turned off while mobile data is off), Net Watch logs it and does not alert or run the automatic fix. A real loss with mobile data on works as before. With no wait set, a new loss is held for 1.5 seconds so the setting can be read first. The note on the main screen follows the live setting.
+- Mobile data and Wi-Fi changes are now noticed reliably: Wi-Fi from Android's Wi-Fi state broadcast, mobile data from the phone's own data setting (re-read when the mobile network comes or goes and when any system setting changes). Reading it no longer fails on Android 15.
+- Airplane mode is now logged each time it is switched: the state in each broadcast is used, and a short re-check catches one that was missed.
+- The note "(during airplane mode or a Net Watch fix)" is now added only while airplane mode is on or a fix is running, not in the settle time after.
+- On a Wi-Fi sign-in page you are still alerted, but the automatic fix is skipped and the log says so.
+- The wait before an alert and the fix timers now fire on time with the screen off: Net Watch holds the phone awake only for the few seconds of a wait or a fix (new normal permission, WAKE_LOCK).
+- If Android stops Net Watch and refuses to bring it back, the log says "Net Watch was stopped by Android; open it to resume" and a notice opens the app.
+- After a restart during an outage the log says "Outage end unknown (Net Watch was not watching)" instead of a false "Connection restored"; a link that is still down opens a new outage.
+- A log file that cannot be written no longer stops watching: events stay in memory until the next successful save.
+- The version and build number (for example "Version 1.0.2 (build 17)") are shown on the main screen and under the log heading.
+
 ## 1.0.1
 
 - The tray icon stays while watching: swiping the quiet notice away puts it straight back, silently (Android shows no tray icon without its notice). Opening Net Watch also restores it. Before, a swiped notice stayed gone, with no icon, until watching restarted.

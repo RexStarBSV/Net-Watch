@@ -10,12 +10,17 @@ import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.NetworkRequest
+import android.database.ContentObserver
+import android.net.Uri
 import android.os.Build
+import android.os.PowerManager
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import android.os.SystemClock
 import android.provider.Settings
+import android.telephony.TelephonyManager
+import android.net.wifi.WifiManager
 import android.util.Log
 
 class WatchService : Service() {
@@ -25,15 +30,36 @@ class WatchService : Service() {
     private lateinit var logic: GraceLogic
     private var started = false
     private var iconLost = false
-    private val graceTask = Runnable { apply(logic.graceElapsed()) }
+    private val graceTask = Runnable {
+        if (logic.lost && !logic.alertShown && (userRadioOff() || switchedOffDuring(logic.lostSinceMs))) dropPendingLoss() else apply(logic.graceElapsed())
+    }
+    private val deferral = LossDeferral(LOSS_DEFER_MS)
+    private val otherNets = HashSet<Network>()
 
     private val link = LinkState()
     private var startMs = 0L
     private var tracker = RoutineTracker(0)
     private val gate = LossGate()
     private val releaseTask = Runnable { recompute() }
+    private val wakeWindow = WakeWindow()
+    private var wakeLock: PowerManager.WakeLock? = null
     private val airplaneReceiver = object : android.content.BroadcastReceiver() {
-        override fun onReceive(context: Context, intent: Intent) { handler.post { airplaneChanged(readAirplane(), true) } }
+        override fun onReceive(context: Context, intent: Intent) {
+            val st = if (intent.hasExtra("state")) intent.getBooleanExtra("state", false) else null
+            handler.post { airplaneChanged(st ?: readAirplane(), true); scheduleAirplaneCheck() }
+        }
+    }
+    private val airplaneCheck = Runnable { airplaneChanged(readAirplane(), true) }
+    private fun scheduleAirplaneCheck() { handler.removeCallbacks(airplaneCheck); later(500, airplaneCheck) }
+    private val wifiReceiver = object : android.content.BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            val on = when (intent.getIntExtra(WifiManager.EXTRA_WIFI_STATE, -1)) {
+                WifiManager.WIFI_STATE_ENABLED -> true
+                WifiManager.WIFI_STATE_DISABLED -> false
+                else -> return
+            }
+            handler.post { logRadio(RadioText.WIFI_ON, on) }
+        }
     }
     private var routineAuto = false
     private val routineTimeout = Runnable { tracker.expire(SystemClock.elapsedRealtime())?.let { routineDone(it) } }
@@ -41,32 +67,86 @@ class WatchService : Service() {
     @Volatile private var lastKind = "network"
     private val log get() = EventLog.get(this)
 
+    private val radioGate = ChangeGate()
+    private var cellularSeen = false
+    private val radioObserver = object : ContentObserver(handler) {
+        override fun onChange(selfChange: Boolean, uri: Uri?) { readRadios(true); scheduleAirplaneCheck() }
+    }
+    private val cellularCallback = object : ConnectivityManager.NetworkCallback() {
+        private val nets = HashSet<Network>()
+        override fun onAvailable(network: Network) {
+            handler.post { if (nets.add(network) && cellularSeen && nets.size == 1) log.add(Ev.MOBILE_NET, RadioText.networkDetail(true)); cellularSeen = true; readRadios(true) }
+        }
+        override fun onLost(network: Network) {
+            handler.post { if (nets.remove(network) && nets.isEmpty()) log.add(Ev.MOBILE_NET, RadioText.networkDetail(false)); readRadios(true) }
+        }
+    }
+
+    private fun dataEnabled(): Boolean? = RadioRules.dataEnabled(
+        hasTelephonyData = packageManager.hasSystemFeature("android.hardware.telephony.data"),
+        read = { getSystemService(TelephonyManager::class.java).isDataEnabled },
+        fallback = { Settings.Global.getInt(contentResolver, RadioText.MOBILE_DATA, -1).let { if (it < 0) null else it != 0 } })
+
+    /** The note shown while a loss is treated as the user's own, matched to the live setting. */
+    private fun dataOffNote() = if (dataEnabled() == false) "Mobile data is off" else "Mobile data was switched off during this loss"
+
+    private fun userRadioOff() = RadioRules.userSwitchedOff(dataEnabled() ?: true, otherNets.isNotEmpty())
+    private var dataOffAtMs: Long? = null
+    private fun switchedOffDuring(lossSinceMs: Long?) = RadioRules.switchedOffDuring(dataOffAtMs, lossSinceMs, otherNets.isNotEmpty())
+
+    private fun logRadio(key: String, on: Boolean, logIt: Boolean = true) {
+        val ch = radioGate.changed(key, on) ?: return
+        if (key == RadioText.MOBILE_DATA && !ch) dataOffAtMs = System.currentTimeMillis()
+        if (logIt) log.add(RadioText.settingEvent(key), RadioText.detail(ch, RadioRules.duringFix(gate.airplaneOn, tracker.active || routineAuto)))
+    }
+
+    private fun readRadios(logIt: Boolean) {
+        dataEnabled()?.let { logRadio(RadioText.MOBILE_DATA, it, logIt) }
+        val w = Settings.Global.getInt(contentResolver, RadioText.WIFI_ON, -1)
+        if (w >= 0) logRadio(RadioText.WIFI_ON, w != 0, logIt)
+        if (logIt && note != null && started) recompute()
+    }
+
+    private fun dropPendingLoss() {
+        logic.cancelPending()
+        state = null
+        note = dataOffNote()
+        syncIcon()
+        scheduleRelease(RELEASE_POLL_MS)
+    }
+
     private val callback = object : ConnectivityManager.NetworkCallback() {
         override fun onAvailable(network: Network) { handler.post { link.defaultSeen = true } }
         override fun onLost(network: Network) {
-            handler.post { link.defaultSeen = true; link.defaultValidated = false; link.defaultIsVpn = false; recompute() }
+            handler.post { link.defaultSeen = true; link.defaultValidated = false; link.defaultIsVpn = false; link.defaultCaptive = false; recompute() }
         }
         // Only a VALIDATED network counts as connected; onAvailable alone says nothing about internet.
         override fun onCapabilitiesChanged(network: Network, caps: NetworkCapabilities) {
             val ok = caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
             val vpn = caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN)
+            val captive = caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_CAPTIVE_PORTAL)
             if (ok) lastKind = when {
                 vpn -> "VPN"
                 caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) -> "Wi-Fi"
                 caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) -> "mobile"
                 else -> "network"
             }
-            handler.post { link.defaultSeen = true; link.defaultValidated = ok; link.defaultIsVpn = vpn; recompute() }
+            handler.post { link.defaultSeen = true; link.defaultValidated = ok; link.defaultIsVpn = vpn; link.defaultCaptive = captive; recompute() }
         }
     }
 
     /** The networks underneath a VPN: everything that is not a VPN and offers internet. */
     private val underlyingCallback = object : ConnectivityManager.NetworkCallback() {
         override fun onAvailable(network: Network) { handler.post { link.underlyingSeen = true } }
-        override fun onLost(network: Network) { handler.post { link.underlyingSeen = true; link.underlying.remove(network); recompute() } }
+        override fun onLost(network: Network) { handler.post { link.underlyingSeen = true; link.underlying.remove(network); otherNets.remove(network); recompute() } }
         override fun onCapabilitiesChanged(network: Network, caps: NetworkCapabilities) {
             val ok = caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
-            handler.post { link.underlyingSeen = true; link.underlying[network] = ok; recompute() }
+            val other = caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) || caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)
+            handler.post {
+                link.underlyingSeen = true; link.underlying[network] = ok
+                if (other) otherNets.add(network) else otherNets.remove(network)
+                recompute()
+            }
         }
     }
 
@@ -89,14 +169,16 @@ class WatchService : Service() {
         } catch (e: IllegalStateException) {
             // ForegroundServiceStartNotAllowedException: Android refused a restart from the background.
             Log.w("NetWatch", "cannot run as a foreground service now: " + e.message)
+            noteStopped()
             stopSelf()
             return
         }
         started = true
         instance = this
+        nm.cancel(ID_STOPPED)
         log.add(Ev.WATCH, "started")
-        AutoPrefs.openOutage(this)?.let {
-            log.add(Ev.RESTORED, "ended while Net Watch was not watching")
+        RestartRules.unknownEnd(AutoPrefs.openOutage(this))?.let {
+            log.add(it.first, it.second)
             AutoPrefs.setOpenOutage(this, null)
         }
         running = true
@@ -107,11 +189,18 @@ class WatchService : Service() {
                 .addCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN)
                 .build(),
             underlyingCallback)
+        cm.registerNetworkCallback(
+            NetworkRequest.Builder().addTransportType(NetworkCapabilities.TRANSPORT_CELLULAR)
+                .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET).build(),
+            cellularCallback)
+        readRadios(false)
+        contentResolver.registerContentObserver(Settings.Global.CONTENT_URI, true, radioObserver)
+        registerReceiver(wifiReceiver, android.content.IntentFilter(WifiManager.WIFI_STATE_CHANGED_ACTION))
         RoutineBus.onOpened = { hold -> handler.post { routineOpened(hold) } }
         gate.airplane(readAirplane(), SystemClock.elapsedRealtime())
         registerReceiver(airplaneReceiver, android.content.IntentFilter(Intent.ACTION_AIRPLANE_MODE_CHANGED))
         startMs = SystemClock.elapsedRealtime()
-        handler.postDelayed({ recompute() }, LinkState.STARTUP_WAIT_MS)
+        later(LinkState.STARTUP_WAIT_MS) { recompute() }
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -120,8 +209,39 @@ class WatchService : Service() {
             startForeground(ID_WATCH, watchNotification(iconLost), ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
         } catch (e: IllegalStateException) {
             Log.w("NetWatch", "cannot show the notice now: " + e.message)
+            noteStopped()
         }
         return START_STICKY
+    }
+
+    /** Android refused to keep Net Watch running: say so in the log and on a plain notice that opens the app. */
+    private fun noteStopped() {
+        log.add(Ev.WATCH, RestartRules.STOPPED_TEXT)
+        val b = Notification.Builder(this, Channels.INFO).setSmallIcon(R.drawable.ic_stat_lost)
+            .setContentTitle(RestartRules.STOPPED_TEXT).setAutoCancel(true)
+            .setContentIntent(PendingIntent.getActivity(this, 6, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE))
+        nm.notify(ID_STOPPED, b.build())
+    }
+
+    /**
+     * Runs [task] after [ms] and keeps the phone awake for that long. Handler delays stop in deep
+     * sleep, so without the hold a timer set with the screen off could fire late. An exact alarm would
+     * need the special exact-alarm permission on Android 12 and later; a short partial wake lock needs
+     * only the normal WAKE_LOCK permission and covers just the grace or fix window.
+     */
+    private fun later(ms: Long, task: Runnable) { hold(ms); handler.postDelayed(task, ms) }
+    private fun later(ms: Long, task: () -> Unit) = later(ms, Runnable(task))
+    private fun scheduleRelease(ms: Long) { handler.removeCallbacks(releaseTask); later(ms, releaseTask) }
+
+    private fun hold(ms: Long) {
+        val need = wakeWindow.extend(SystemClock.elapsedRealtime(), ms + WakeWindow.MARGIN_MS) ?: return
+        try {
+            val lock = wakeLock ?: getSystemService(PowerManager::class.java)
+                .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "NetWatch:window").apply { setReferenceCounted(false) }.also { wakeLock = it }
+            lock.acquire(need)
+        } catch (e: RuntimeException) {
+            Log.w("NetWatch", "could not hold the phone awake: " + e.message)
+        }
     }
 
     private fun watchNotification(lost: Boolean): Notification =
@@ -157,7 +277,7 @@ class WatchService : Service() {
             state = null
             syncIcon()
         }
-        if (!on) handler.postDelayed(releaseTask, LossGate.SETTLE_MS + 500)
+        if (!on) later(LossGate.SETTLE_MS + 500, releaseTask)
     }
 
     private fun syncIcon() {
@@ -198,7 +318,7 @@ class WatchService : Service() {
         tracker.begin(SystemClock.elapsedRealtime(), auto, logic.lost)
         log.add(Ev.FIX, "Routine fix: Net Watch Fix opened (" + (if (auto) "auto" else "Go") + ")")
         handler.removeCallbacks(routineTimeout)
-        handler.postDelayed(routineTimeout, tracker.windowMs())
+        later(tracker.windowMs(), routineTimeout)
     }
 
     private fun routineDone(o: RoutineOutcome) {
@@ -226,12 +346,24 @@ class WatchService : Service() {
         if (!connected && !logic.lost && why != null) {
             // Airplane mode, or a routine fix in progress: not an outage. Look again in a second.
             note = why
-            handler.removeCallbacks(releaseTask)
-            handler.postDelayed(releaseTask, 1000)
+            deferral.reset()
+            scheduleRelease(RELEASE_POLL_MS)
             return
         }
+        val judged = deferral.judge(connected, logic.graceMs, now)
+        if (!connected && !logic.lost) {
+            if (judged == null) {
+                scheduleRelease(LOSS_DEFER_MS / 3)
+                return
+            }
+            if (userRadioOff() || switchedOffDuring(now)) {
+                note = dataOffNote()
+                scheduleRelease(RELEASE_POLL_MS)
+                return
+            }
+        }
         note = null
-        val a = logic.onState(connected, now)
+        val a = logic.onState(connected, judged ?: now)
         if (!wasLost && logic.lost) {
             outages.began(if (link.defaultIsVpn) "VPN is up but the link underneath is lost" else "$lastKind lost")
         } else if (wasLost && !logic.lost) {
@@ -245,11 +377,14 @@ class WatchService : Service() {
 
     private fun apply(a: Action) {
         when (a) {
-            Action.SCHEDULE_ALERT -> handler.postDelayed(graceTask, logic.graceMs)
+            Action.SCHEDULE_ALERT -> later(logic.graceMs, graceTask)
             Action.CANCEL_ALERT -> handler.removeCallbacks(graceTask)
             Action.SHOW_LOST -> {
                 outages.qualified(logic.lostSinceMs); AutoPrefs.setOpenOutage(this, logic.lostSinceMs); showLost()
-                if (AutoPrefs.auto(this) && FixMethod.canAutomate(methodNow())) startRoutineAuto()
+                if (AutoPrefs.auto(this) && FixMethod.canAutomate(methodNow())) {
+                    val skip = link.autoFixSkipReason()
+                    if (skip != null) log.add(Ev.FIX, "Auto: $skip") else startRoutineAuto()
+                }
             }
             Action.SHOW_RESTORED -> { handler.removeCallbacks(graceTask); AutoPrefs.setOpenOutage(this, null); showRestored() }
             Action.NONE -> {}
@@ -293,7 +428,10 @@ class WatchService : Service() {
             try { unregisterReceiver(airplaneReceiver) } catch (e: IllegalArgumentException) { Log.w("NetWatch", "receiver was not registered") }
             handler.removeCallbacksAndMessages(null)
             log.add(Ev.WATCH, "stopped")
-            for (cb in listOf(callback, underlyingCallback)) {
+            try { unregisterReceiver(wifiReceiver) } catch (e: IllegalArgumentException) { Log.w("NetWatch", "wifi receiver was not registered") }
+            wakeLock?.let { if (it.isHeld) it.release() }
+            contentResolver.unregisterContentObserver(radioObserver)
+            for (cb in listOf(callback, underlyingCallback, cellularCallback)) {
                 try { cm.unregisterNetworkCallback(cb) } catch (e: IllegalArgumentException) {
                     Log.w("NetWatch", "callback was not registered")
                 }
@@ -307,6 +445,9 @@ class WatchService : Service() {
         const val ID_WATCH = 1
         const val ID_ALERT = 2
         const val ID_AUTO = 3
+        const val ID_STOPPED = 4
+        const val LOSS_DEFER_MS = 1500L
+        const val RELEASE_POLL_MS = 5000L
         @Volatile var running = false
         /** Time the current outage began, or null when connected. */
         @Volatile var state: Long? = null

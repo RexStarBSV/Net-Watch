@@ -56,9 +56,9 @@ Net Watch notices for you, tells you, and on a Samsung phone can trigger the tog
 - Watches the default network and the real networks underneath a VPN. If the VPN is up but the link below it is gone or stuck, that counts as lost.
 - While airplane mode is on, and while a routine fix runs, a loss is not an outage and raises no alert. After a wait you choose (none, 5, 10 or 30 seconds; the default is 10) it posts one notice per outage: "Network connection lost". With no wait, short drops will raise alerts.
 - The notice has a button. On a Samsung phone with the routine set up, **Go** opens the small Net Watch Fix app, and your Samsung routine turns airplane mode on for a few seconds so the phone registers on the cell network again. On any other phone, or without the routine, the button opens the system network panel.
-- Optional **automatic fix** (off by default, Samsung routine only): once the wait has passed, Net Watch opens Net Watch Fix for you. At most 3 runs an hour, a 5 minute pause that doubles after each failed run, and it is skipped during a call or when airplane mode is already on. In the background it needs the optional "appear on top" permission.
+- Optional **automatic fix** (off by default, Samsung routine only): once the wait has passed, Net Watch opens Net Watch Fix for you (not while Wi-Fi is asking for a sign-in page: you are still alerted, and the log says so). At most 3 runs an hour, a 5 minute pause that doubles after each failed run, and it is skipped during a call or when airplane mode is already on. In the background it needs the optional "appear on top" permission.
 - Net Watch never assumes a fix worked: it keeps watching and logs "back in N s" or "no change".
-- A **connection log** of events (lost, restored with the outage length, brief drops, fix attempts and their outcome, airplane mode on and off, watching started or stopped, start at boot). Airplane mode is never counted as an outage.
+- A **connection log** of events (lost, restored with the outage length, brief drops, fix attempts and their outcome, airplane mode on and off, mobile data and Wi-Fi switched on or off, the mobile network gone or back, watching started or stopped, start at boot). Airplane mode is never counted as an outage.
 - Only a small tray icon shows while watching.
 
 Net Watch does not control your VPN app.
@@ -121,6 +121,7 @@ Opening Net Watch Fix is harmless if no routine exists. Automatic runs are limit
 | POST_NOTIFICATIONS | show the notices |
 | FOREGROUND_SERVICE, FOREGROUND_SERVICE_SPECIAL_USE | keep watching in the background |
 | RECEIVE_BOOT_COMPLETED | optional start when the phone starts |
+| WAKE_LOCK | keep the phone awake for the few seconds of a wait or a fix, so its timer fires on time with the screen off |
 | SYSTEM_ALERT_WINDOW | optional, you grant it: lets the automatic fix start Net Watch Fix from the background. Net Watch never draws an overlay |
 
 There is no INTERNET permission. Settings and the log stay in the app's private storage, and are excluded from Android backup and device-to-device transfer.
@@ -135,6 +136,8 @@ The log records events only, not a constant poll. Each entry has the local time,
 - The routine fix works only on Samsung phones with Modes and Routines, and depends on Samsung undoing the routine's action when Net Watch Fix closes.
 - Android may refuse to start another app from the background; without the optional "appear on top" permission the automatic fix only tells you to tap Go.
 - Airplane mode briefly disconnects Bluetooth devices.
+- Mobile data and Wi-Fi lines show the setting changed, not who changed it (a change during airplane mode or a fix is marked).
+- A VPN whose tunnel has died while the link underneath it is fine can still show Connected, because Android does not test the tunnel itself.
 - It cannot tell why a connection died, only that it did.
 
 ## Build
@@ -167,7 +170,17 @@ MIT, see LICENSE. Copyright 2026 RexStarBSV.
 ## Screens
 
 <p align="center">
-  <img src="docs/images/screen-main.png" width="300" alt="Net Watch main screen: Connected, watching on, no wait, start when the phone starts, automatic Samsung routine fix">
-  &nbsp;
-  <img src="docs/images/screen-log.png" width="300" alt="Net Watch connection log: two routine fixes, airplane mode on for one to two seconds, the connection back in the same time">
+  <img src="docs/images/screen-main.png" width="300" alt="Net Watch main screen: Connected, watching on, no wait, start when the phone starts, automatic Samsung routine fix, version 1.0.2 build 17">
+</p>
+
+<br><br>
+
+<p align="center">
+  <img src="docs/images/screen-log.png" width="300" alt="Net Watch connection log: the connection lost while the VPN was up, Net Watch Fix opened, airplane mode on for one second, the connection back after six seconds">
+</p>
+
+<br><br>
+
+<p align="center">
+  <img src="docs/images/screen-routine.png" width="300" alt="Samsung routine setup guide inside Net Watch: how the routine works and the setup steps">
 </p>

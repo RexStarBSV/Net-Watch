@@ -3,6 +3,7 @@ package io.github.rexstarbsv.netwatch
 import android.content.Context
 import android.util.Log
 import java.io.File
+import java.io.IOException
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -18,6 +19,10 @@ object Ev {
     const val FIX = "Fix"
     const val WATCH = "Watching"
     const val AIRPLANE = "Airplane mode"
+    const val MOBILE_DATA = "Mobile data"
+    const val WIFI = "Wi-Fi"
+    const val MOBILE_NET = "Mobile data network"
+    const val END_UNKNOWN = "Outage end unknown (Net Watch was not watching)"
 }
 
 data class DaySummary(val day: LocalDate, val outages: Int, val offlineMs: Long, val entries: List<LogEntry>)
@@ -80,7 +85,7 @@ object LogRules {
 }
 
 /** The log file in the app's private folder. Events only; kept to 30 days and 2,000 entries. */
-class EventLog private constructor(private val file: File, private val clock: () -> Long) {
+class EventLog internal constructor(private val file: File, private val clock: () -> Long) {
     private var cache: List<LogEntry>? = null
 
     @Synchronized fun entries(): List<LogEntry> {
@@ -95,9 +100,22 @@ class EventLog private constructor(private val file: File, private val clock: ()
         val now = clock()
         val next = LogRules.trim(entries() + LogEntry(atMs ?: now, event, detail, durMs), now)
         cache = next
-        val tmp = File(file.path + ".tmp")
-        tmp.writeText(next.joinToString("\n", postfix = "\n") { LogRules.encode(it) })
-        if (!tmp.renameTo(file)) Log.w("NetWatch", "could not save the log")
+        try {
+            val tmp = File(file.path + ".tmp")
+            tmp.writeText(next.joinToString("\n", postfix = "\n") { LogRules.encode(it) })
+            if (!tmp.renameTo(file)) failedSave("could not save the log")
+        } catch (ex: IOException) {
+            failedSave("could not write the log: " + ex.message)
+        }
+    }
+
+    /** True once a save has failed; the events stay in memory and the failure is logged once. */
+    @Volatile var saveFailed = false
+        private set
+
+    private fun failedSave(why: String) {
+        if (!saveFailed) Log.w("NetWatch", why)
+        saveFailed = true
     }
 
     @Synchronized fun clear() {

@@ -18,6 +18,7 @@ class LogActivity : Activity() {
             textSize = 20f
             text = "Connection log"
         })
+        root.addView(Ui.versionView(this))
         root.addView(TextView(this).apply {
             text = "Events only, kept on this phone for 30 days or 2,000 entries. No locations, network names or addresses."
         })

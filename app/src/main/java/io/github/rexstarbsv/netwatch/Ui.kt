@@ -5,6 +5,14 @@ import android.view.View
 import android.view.WindowInsets
 
 object Ui {
+    fun versionText(c: android.content.Context): String {
+        val i = try { c.packageManager.getPackageInfo(c.packageName, 0) } catch (e: android.content.pm.PackageManager.NameNotFoundException) { return "" }
+        val code = if (Build.VERSION.SDK_INT >= 28) i.longVersionCode else @Suppress("DEPRECATION") i.versionCode.toLong()
+        return "Version ${i.versionName} (build $code)"
+    }
+
+    fun versionView(c: android.content.Context) = android.widget.TextView(c).apply { text = versionText(c); textSize = 12f; alpha = 0.6f }
+
     /**
      * Android 15 draws apps edge to edge for targetSdk 35, so the status bar, cutout and navigation
      * bar sit on top of the content. Put their sizes back as padding on the content.
