@@ -22,6 +22,7 @@ class MainActivity : Activity() {
     private var overlayText: TextView? = null
     private var methodSetting = FixMethod.DEFAULT
     private val samsung = FixMethod.isSamsung(Build.MANUFACTURER)
+    private val logFirst = LogFirst()
     private val handler = Handler(Looper.getMainLooper())
     private val tick = object : Runnable {
         override fun run() { refresh(); handler.postDelayed(this, 1000) }
@@ -33,6 +34,7 @@ class MainActivity : Activity() {
 
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
+        logFirst.stay = b?.getBoolean("stay") ?: false
         Channels.ensure(this)
         requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
         val pad = (16 * resources.displayMetrics.density).toInt()
@@ -80,6 +82,12 @@ class MainActivity : Activity() {
             text = "Start when the phone starts"
             isChecked = Prefs.onBoot(this@MainActivity)
             setOnCheckedChangeListener { _, on -> Prefs.setOnBoot(this@MainActivity, on) }
+        }, lp(pad))
+
+        root.addView(Switch(this).apply {
+            text = "Always open with the log"
+            isChecked = Prefs.logFirst(this@MainActivity)
+            setOnCheckedChangeListener { _, on -> Prefs.setLogFirst(this@MainActivity, on) }
         }, lp(pad))
 
         if (samsung) addSamsungSection(root, pad)
@@ -218,6 +226,16 @@ class MainActivity : Activity() {
         super.onResume()
         if (Prefs.watching(this)) WatchService.start(this)
         handler.post(tick)
+        if (logFirst.resumed()) startActivity(android.content.Intent(this, LogActivity::class.java)
+            .addFlags(android.content.Intent.FLAG_ACTIVITY_NO_ANIMATION))
     }
+    override fun onStart() { super.onStart(); logFirst.started(Prefs.logFirst(this)) }
+    override fun onNewIntent(i: android.content.Intent) { super.onNewIntent(i); logFirst.reopened(Prefs.logFirst(this)) }
+    override fun onStop() {
+        super.onStop()
+        logFirst.stopped(isChangingConfigurations, getSystemService(android.os.PowerManager::class.java).isInteractive)
+    }
+    override fun onSaveInstanceState(o: Bundle) { super.onSaveInstanceState(o); o.putBoolean("stay", logFirst.stay) }
+    override fun startActivity(i: android.content.Intent, o: Bundle?) { logFirst.leavingForOwnPage(); super.startActivity(i, o) }
     override fun onPause() { super.onPause(); handler.removeCallbacks(tick) }
 }

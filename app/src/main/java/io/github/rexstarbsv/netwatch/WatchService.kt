@@ -219,7 +219,8 @@ class WatchService : Service() {
         log.add(Ev.WATCH, RestartRules.STOPPED_TEXT)
         val b = Notification.Builder(this, Channels.INFO).setSmallIcon(R.drawable.ic_stat_lost)
             .setContentTitle(RestartRules.STOPPED_TEXT).setAutoCancel(true)
-            .setContentIntent(PendingIntent.getActivity(this, 6, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE))
+            .setContentIntent(PendingIntent.getActivity(this, 6, Intent(this, MainActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP), PendingIntent.FLAG_IMMUTABLE))
         nm.notify(ID_STOPPED, b.build())
     }
 
@@ -252,7 +253,8 @@ class WatchService : Service() {
             .setShowWhen(false)
             .setVisibility(Notification.VISIBILITY_SECRET)
             .setCategory(Notification.CATEGORY_SERVICE)
-            .setContentIntent(PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE))
+            .setContentIntent(PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP), PendingIntent.FLAG_IMMUTABLE))
             // Swiping the notice away starts this running service again, which puts the notice and its icon straight back.
             .setDeleteIntent(PendingIntent.getService(this, 5, Intent(this, WatchService::class.java), PendingIntent.FLAG_IMMUTABLE))
             .build()

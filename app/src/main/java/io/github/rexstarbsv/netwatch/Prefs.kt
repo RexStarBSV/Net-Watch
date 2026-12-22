@@ -10,6 +10,8 @@ object Prefs {
     fun setGraceSec(c: Context, v: Int) = p(c).edit().putInt("grace", v).apply()
     fun onBoot(c: Context) = p(c).getBoolean("boot", true)
     fun setOnBoot(c: Context, v: Boolean) = p(c).edit().putBoolean("boot", v).apply()
+    fun logFirst(c: Context) = p(c).getBoolean("log_first", false)
+    fun setLogFirst(c: Context, v: Boolean) = p(c).edit().putBoolean("log_first", v).apply()
 }
 
 object AutoPrefs {

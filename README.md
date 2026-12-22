@@ -58,7 +58,7 @@ Net Watch notices for you, tells you, and on a Samsung phone can trigger the tog
 - The notice has a button. On a Samsung phone with the routine set up, **Go** opens the small Net Watch Fix app, and your Samsung routine turns airplane mode on for a few seconds so the phone registers on the cell network again. On any other phone, or without the routine, the button opens the system network panel.
 - Optional **automatic fix** (off by default, Samsung routine only): once the wait has passed, Net Watch opens Net Watch Fix for you (not while Wi-Fi is asking for a sign-in page: you are still alerted, and the log says so). At most 3 runs an hour, a 5 minute pause that doubles after each failed run, and it is skipped during a call or when airplane mode is already on. In the background it needs the optional "appear on top" permission.
 - Net Watch never assumes a fix worked: it keeps watching and logs "back in N s" or "no change".
-- A **connection log** of events (lost, restored with the outage length, brief drops, fix attempts and their outcome, airplane mode on and off, mobile data and Wi-Fi switched on or off, the mobile network gone or back, watching started or stopped, start at boot). Airplane mode is never counted as an outage.
+- A **connection log** of events (lost, restored with the outage length, brief drops, fix attempts and their outcome, airplane mode on and off, mobile data and Wi-Fi switched on or off, the mobile network gone or back, watching started or stopped, start at boot). Airplane mode is never counted as an outage. If you mostly use the log, the switch "Always open with the log" opens it first.
 - Only a small tray icon shows while watching.
 
 Net Watch does not control your VPN app.
@@ -70,7 +70,7 @@ Net Watch does not control your VPN app.
 | Watching, alerts, connection log, Network settings button | Android 10 and newer, any maker |
 | Go button and automatic fix through a routine | Samsung phones with Modes and Routines (One UI), plus the Net Watch Fix app |
 | Built for | Android 15 (target), checked to build against Android 16 |
-| Tested on | Samsung Galaxy S24 Ultra, Android 15 (One UI). Other phones and versions are expected to work but have not been tested. |
+| Tested on | Samsung Galaxy S24 Ultra (One UI), and an Android 16 emulator. Other phones and versions are expected to work but have not been tested. |
 
 On other makers the app works as an alert and a log, with a button to the system network panel. Some makers (Samsung, Xiaomi and others) stop background apps to save battery: set Net Watch's battery use to "Unrestricted" so it keeps watching.
 
@@ -128,7 +128,7 @@ There is no INTERNET permission. Settings and the log stay in the app's private 
 
 ### The connection log
 
-The log records events only, not a constant poll. Each entry has the local time, an event and a short detail such as "Wi-Fi lost". It never records locations, network names (SSIDs), cell IDs or IP addresses. It keeps at most 30 days and 2,000 entries, whichever comes first, and drops the oldest. The log screen groups entries by day with a summary (outages and total time offline), and has Clear (with a confirmation) and Share (plain text, only when you press it).
+The log records events only, not a constant poll. Each entry has the local time, an event and a short detail such as "Wi-Fi lost". It never records locations, network names (SSIDs), cell IDs or IP addresses. It keeps at most 30 days and 2,000 entries, whichever comes first, and drops the oldest. The log screen groups entries by day with a summary (outages and total time offline), and has Clear (with a confirmation) and Share (plain text, only when you press it). To see the log first each time you open Net Watch, switch on "Always open with the log" on the main screen; Back returns to the main screen.
 
 ## Limits
 
@@ -170,13 +170,13 @@ MIT, see LICENSE. Copyright 2026 RexStarBSV.
 ## Screens
 
 <p align="center">
-  <img src="docs/images/screen-main.png" width="300" alt="Net Watch main screen: Connected, watching on, no wait, start when the phone starts, automatic Samsung routine fix, version 1.0.2 build 17">
+  <img src="docs/images/screen-main.png" width="300" alt="Net Watch main screen: Connected, watching on, no wait, start when the phone starts, always open with the log, automatic Samsung routine fix, version 1.0.3 build 18">
 </p>
 
 <br><br>
 
 <p align="center">
-  <img src="docs/images/screen-log.png" width="300" alt="Net Watch connection log: the connection lost while the VPN was up, Net Watch Fix opened, airplane mode on for one second, the connection back after six seconds">
+  <img src="docs/images/screen-log.png" width="300" alt="Net Watch connection log: Net Watch Fix opened with Go, airplane mode on for one second, the connection back in one second, then mobile data switched off and on and Wi-Fi switched on">
 </p>
 
 <br><br>

@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.3
+
+- New switch on the main screen, "Always open with the log", off by default: opening Net Watch goes straight to the connection log, and Back returns to the main screen. The Net Watch notice does the same.
+- Tapping the notice while Net Watch is already open no longer opens a second copy of the main screen.
+
 ## 1.0.2
 
 - The connection log now records "Mobile data: on/off" and "Wi-Fi: on/off" when those settings change, and "Mobile data network: gone/back" when the mobile network disappears or returns. A change made during airplane mode or a Net Watch fix is marked as such. Events only: no network names, addresses or places.
