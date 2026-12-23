@@ -3,12 +3,21 @@ package io.github.rexstarbsv.netwatch
 import android.app.Activity
 import android.app.AlertDialog
 import android.content.Intent
+import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.view.ViewGroup
 import android.widget.*
 
 class LogActivity : Activity() {
     private lateinit var body: TextView
+    private lateinit var fix: Button
+    private var shown: List<LogEntry>? = null
+    private val handler = Handler(Looper.getMainLooper())
+    private val tick = object : Runnable {
+        override fun run() { refresh(); handler.postDelayed(this, 1000) }
+    }
 
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
@@ -22,7 +31,11 @@ class LogActivity : Activity() {
         root.addView(TextView(this).apply {
             text = "Events only, kept on this phone for 30 days or 2,000 entries. No locations, network names or addresses."
         })
+        fix = Button(this).apply { setOnClickListener { runFix() } }
         val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        // Equal shares of one row, so three buttons fit a narrow screen or a large font.
+        val third = { LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f) }
+        row.addView(fix, third())
         row.addView(Button(this).apply {
             text = "Share log"
             setOnClickListener {
@@ -31,16 +44,16 @@ class LogActivity : Activity() {
                     .putExtra(Intent.EXTRA_TEXT, EventLog.get(this@LogActivity).text())
                 startActivity(Intent.createChooser(send, "Share log"))
             }
-        })
+        }, third())
         row.addView(Button(this).apply {
             text = "Clear log"
             setOnClickListener {
                 AlertDialog.Builder(this@LogActivity).setTitle("Clear the log?")
                     .setMessage("This deletes every entry and cannot be undone.")
-                    .setPositiveButton("Clear") { _, _ -> EventLog.get(this@LogActivity).clear(); show() }
+                    .setPositiveButton("Clear") { _, _ -> EventLog.get(this@LogActivity).clear(); refresh() }
                     .setNegativeButton("Cancel", null).show()
             }
-        })
+        }, third())
         root.addView(row)
         body = TextView(this).apply { typeface = android.graphics.Typeface.MONOSPACE; textSize = 13f; setTextIsSelectable(true) }
         root.addView(body, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
@@ -49,12 +62,32 @@ class LogActivity : Activity() {
         Ui.fitSystemBars(scroll, root, pad)
     }
 
-    override fun onResume() { super.onResume(); show() }
+    override fun onResume() { super.onResume(); shown = null; handler.post(tick) }
+    override fun onPause() { super.onPause(); handler.removeCallbacks(tick) }
+
+    private fun button() = FixMethod.logButton(FixMethod.isSamsung(Build.MANUFACTURER), FixApp.installed(this), WatchService.fixRunning)
+
+    private fun runFix() {
+        when (button()) {
+            LogButton.RUN -> { fix.isEnabled = false; if (!FixApp.launch(this, "log screen")) WatchService.openSettings(this) }
+            LogButton.SETUP -> startActivity(Intent(this, GuideActivity::class.java))
+            LogButton.SETTINGS -> WatchService.openSettings(this)
+            LogButton.RUNNING -> {}
+        }
+    }
+
+    /** Redraws only when something changed, so reading or scrolling is not disturbed. */
+    private fun refresh() {
+        val b = button()
+        if (fix.text.toString() != b.label) fix.text = b.label
+        fix.isEnabled = b != LogButton.RUNNING
+        val now = EventLog.get(this).entries()
+        if (now != shown) { shown = now.toList(); show(now) }
+    }
 
     /** Time column fixed width; a long message wraps with its continuation lined up under the message. */
-    private fun show() {
+    private fun show(entries: List<LogEntry>) {
         val zone = java.time.ZoneId.systemDefault()
-        val entries = EventLog.get(this).entries()
         if (entries.isEmpty()) { body.text = "Nothing logged yet."; return }
         val indent = Math.ceil(body.paint.measureText("00:00:00  ").toDouble()).toInt()
         val sb = android.text.SpannableStringBuilder()

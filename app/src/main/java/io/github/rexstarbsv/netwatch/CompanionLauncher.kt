@@ -23,12 +23,12 @@ object FixApp {
         .putExtra(EXTRA_HOLD, holdSec).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
 
     /** Starts the companion and tells a running Net Watch service so it follows the outcome. False when it is not installed. */
-    fun launch(c: Context): Boolean {
+    fun launch(c: Context, from: String = "Go"): Boolean {
         if (!installed(c)) return false
         val hold = AutoPrefs.holdSec(c)
         return try {
             c.startActivity(intent(hold))
-            if (WatchService.running) RoutineBus.onOpened?.invoke(hold * 1000L)
+            if (WatchService.running) RoutineBus.onOpened?.invoke(hold * 1000L, from)
             else EventLog.get(c).add(Ev.FIX, "Routine fix: Net Watch Fix opened (not watching, so the outcome is not followed)")
             true
         } catch (e: ActivityNotFoundException) {

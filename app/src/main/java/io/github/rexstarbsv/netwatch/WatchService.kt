@@ -196,7 +196,7 @@ class WatchService : Service() {
         readRadios(false)
         contentResolver.registerContentObserver(Settings.Global.CONTENT_URI, true, radioObserver)
         registerReceiver(wifiReceiver, android.content.IntentFilter(WifiManager.WIFI_STATE_CHANGED_ACTION))
-        RoutineBus.onOpened = { hold -> handler.post { routineOpened(hold) } }
+        RoutineBus.onOpened = { hold, from -> fixRunning = true; handler.post { routineOpened(hold, from) } }
         gate.airplane(readAirplane(), SystemClock.elapsedRealtime())
         registerReceiver(airplaneReceiver, android.content.IntentFilter(Intent.ACTION_AIRPLANE_MODE_CHANGED))
         startMs = SystemClock.elapsedRealtime()
@@ -313,17 +313,18 @@ class WatchService : Service() {
         }
     }
 
-    private fun routineOpened(holdMs: Long) {
+    private fun routineOpened(holdMs: Long, from: String) {
         val auto = routineAuto
         routineAuto = false
         tracker = RoutineTracker(holdMs)
         tracker.begin(SystemClock.elapsedRealtime(), auto, logic.lost)
-        log.add(Ev.FIX, "Routine fix: Net Watch Fix opened (" + (if (auto) "auto" else "Go") + ")")
+        log.add(Ev.FIX, "Routine fix: Net Watch Fix opened (" + (if (auto) "auto" else from) + ")")
         handler.removeCallbacks(routineTimeout)
         later(tracker.windowMs(), routineTimeout)
     }
 
     private fun routineDone(o: RoutineOutcome) {
+        fixRunning = false
         handler.removeCallbacks(routineTimeout)
         log.add(Ev.FIX, o.text(), o.ms)
         // A successful Go also clears the automatic failure count.
@@ -427,6 +428,7 @@ class WatchService : Service() {
             state = null
             note = null
             RoutineBus.onOpened = null
+            fixRunning = false
             try { unregisterReceiver(airplaneReceiver) } catch (e: IllegalArgumentException) { Log.w("NetWatch", "receiver was not registered") }
             handler.removeCallbacksAndMessages(null)
             log.add(Ev.WATCH, "stopped")
@@ -455,6 +457,9 @@ class WatchService : Service() {
         @Volatile var state: Long? = null
         /** Why a loss is being ignored right now ("Airplane mode", "Fix in progress"), or null. */
         @Volatile var note: String? = null
+        /** From the moment Net Watch Fix is opened until its outcome is known. */
+        @Volatile var fixRunning = false
+            private set
         @Volatile private var instance: WatchService? = null
 
         /** Applies a changed wait without restarting the service (which would log a stop and a start). */

@@ -2,6 +2,13 @@ package io.github.rexstarbsv.netwatch
 
 enum class Method { ROUTINE, PANEL }
 
+enum class LogButton(val label: String) {
+    RUN("Run fix"),
+    RUNNING("Fixing..."),
+    SETUP("Set up fix"),
+    SETTINGS("Network"),
+}
+
 object FixMethod {
     const val DEFAULT = "default"
     const val PANEL = "panel"
@@ -19,6 +26,14 @@ object FixMethod {
             PANEL -> Method.PANEL
             else -> if (can) Method.ROUTINE else Method.PANEL
         }
+    }
+
+    /** What the button on the log screen does. It ignores the saved method: pressing it is the choice. */
+    fun logButton(samsung: Boolean, companionInstalled: Boolean, fixRunning: Boolean): LogButton = when {
+        !samsung -> LogButton.SETTINGS
+        !companionInstalled -> LogButton.SETUP
+        fixRunning -> LogButton.RUNNING
+        else -> LogButton.RUN
     }
 
     /** Only the routine acts without a tap. */
@@ -127,5 +142,5 @@ class LossGate(private val settleMs: Long = SETTLE_MS) {
 
 /** The launcher of the separate Net Watch Fix app tells the running service when it starts it. */
 object RoutineBus {
-    @Volatile var onOpened: ((holdMs: Long) -> Unit)? = null
+    @Volatile var onOpened: ((holdMs: Long, from: String) -> Unit)? = null
 }

@@ -70,7 +70,7 @@ Net Watch does not control your VPN app.
 | Watching, alerts, connection log, Network settings button | Android 10 and newer, any maker |
 | Go button and automatic fix through a routine | Samsung phones with Modes and Routines (One UI), plus the Net Watch Fix app |
 | Built for | Android 15 (target), checked to build against Android 16 |
-| Tested on | Samsung Galaxy S24 Ultra (One UI), and an Android 16 emulator. Other phones and versions are expected to work but have not been tested. |
+| Tested on | Samsung Galaxy S24 Ultra (One UI), and Android 14 and 16 emulators. Other phones and versions are expected to work but have not been tested. |
 
 On other makers the app works as an alert and a log, with a button to the system network panel. Some makers (Samsung, Xiaomi and others) stop background apps to save battery: set Net Watch's battery use to "Unrestricted" so it keeps watching.
 
@@ -128,7 +128,7 @@ There is no INTERNET permission. Settings and the log stay in the app's private 
 
 ### The connection log
 
-The log records events only, not a constant poll. Each entry has the local time, an event and a short detail such as "Wi-Fi lost". It never records locations, network names (SSIDs), cell IDs or IP addresses. It keeps at most 30 days and 2,000 entries, whichever comes first, and drops the oldest. The log screen groups entries by day with a summary (outages and total time offline), and has Clear (with a confirmation) and Share (plain text, only when you press it). To see the log first each time you open Net Watch, switch on "Always open with the log" on the main screen; Back returns to the main screen.
+The log records events only, not a constant poll. Each entry has the local time, an event and a short detail such as "Wi-Fi lost". It never records locations, network names (SSIDs), cell IDs or IP addresses. It keeps at most 30 days and 2,000 entries, whichever comes first, and drops the oldest. The log screen groups entries by day with a summary (outages and total time offline), updates while it is open, and has Clear (with a confirmation) and Share (plain text, only when you press it). On a Samsung phone with Net Watch Fix installed it also has **Run fix**, which opens Net Watch Fix at once and logs the outcome; without it the button opens the setup guide, and on other phones the network settings. Running the fix drops the mobile connection for a few seconds, so not during a call. To see the log first each time you open Net Watch, switch on "Always open with the log" on the main screen; Back returns to the main screen.
 
 ## Limits
 
@@ -176,7 +176,7 @@ MIT, see LICENSE. Copyright 2026 RexStarBSV.
 <br><br>
 
 <p align="center">
-  <img src="docs/images/screen-log.png" width="300" alt="Net Watch connection log: Net Watch Fix opened with Go, airplane mode on for one second, the connection back in one second, then mobile data switched off and on and Wi-Fi switched on">
+  <img src="docs/images/screen-log.png" width="300" alt="Net Watch connection log on an Android 14 emulator: the buttons Run fix, Share log and Clear log on one row, then Net Watch Fix opened from the log screen, airplane mode on for one second and the connection back in one second, version 1.0.4 build 19">
 </p>
 
 <br><br>

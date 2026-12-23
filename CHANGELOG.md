@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.4
+
+- The connection log has a "Run fix" button, next to Share log and Clear log (Samsung phones with Net Watch Fix installed), so you can run the fix without waiting for an alert. It works even when "Network settings panel only" is chosen, and shows "Fixing..." until the outcome is logged. Without Net Watch Fix it opens the setup guide; on other phones it opens Network settings.
+- The log screen now updates by itself while it is open.
+
 ## 1.0.3
 
 - New switch on the main screen, "Always open with the log", off by default: opening Net Watch goes straight to the connection log, and Back returns to the main screen. The Net Watch notice does the same.
