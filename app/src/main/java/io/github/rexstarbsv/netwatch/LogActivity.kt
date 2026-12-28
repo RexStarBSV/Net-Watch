@@ -34,8 +34,11 @@ class LogActivity : Activity() {
         fix = Button(this).apply { setOnClickListener { runFix() } }
         val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         // Equal shares of one row, so three buttons fit a narrow screen or a large font.
-        val third = { LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f) }
-        row.addView(fix, third())
+        val gap = pad / 4
+        val third = { first: Boolean ->
+            LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f).apply { if (!first) marginStart = gap }
+        }
+        row.addView(fix, third(true))
         row.addView(Button(this).apply {
             text = "Share log"
             setOnClickListener {
@@ -44,7 +47,7 @@ class LogActivity : Activity() {
                     .putExtra(Intent.EXTRA_TEXT, EventLog.get(this@LogActivity).text())
                 startActivity(Intent.createChooser(send, "Share log"))
             }
-        }, third())
+        }, third(false))
         row.addView(Button(this).apply {
             text = "Clear log"
             setOnClickListener {
@@ -53,8 +56,9 @@ class LogActivity : Activity() {
                     .setPositiveButton("Clear") { _, _ -> EventLog.get(this@LogActivity).clear(); refresh() }
                     .setNegativeButton("Cancel", null).show()
             }
-        }, third())
-        root.addView(row)
+        }, third(false))
+        root.addView(row, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+            .apply { topMargin = gap; bottomMargin = gap })
         body = TextView(this).apply { typeface = android.graphics.Typeface.MONOSPACE; textSize = 13f; setTextIsSelectable(true) }
         root.addView(body, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         val scroll = ScrollView(this).apply { addView(root) }

@@ -26,7 +26,7 @@
   </tr>
 </table>
 
-Net Watch is a small Android app that tells you when your phone's internet connection has been lost, and can optionally fix it for you. It has no ads, no analytics and no INTERNET permission, so it cannot use the network itself. The log can be shared as plain text through the Android share sheet, but only when you press Share.
+Net Watch is a small Android app that tells you when your phone's internet connection has been lost, and can optionally fix it for you. It has no ads and no analytics, and it uses the network for one thing only: an optional connection test that is off until you switch it on. The log can be shared as plain text through the Android share sheet, but only when you press Share.
 
 ## Who it is for
 
@@ -39,11 +39,11 @@ When the phone moves to a new cell tower, or the mobile link stalls, the VPN can
 
 ## The gap it fills
 
-Android and VPN apps watch the VPN, not the link underneath it. Net Watch watches the real cell or Wi-Fi link under the VPN and tells you within seconds when it is stranded. It keeps a private log of outages. On Samsung phones it can fix the problem with one tap, or automatically, through a routine you set up yourself, with no root, no extra privileges, no Wi-Fi and no network access of its own.
+Android and VPN apps watch the VPN, not the link underneath it. Net Watch watches the real cell or Wi-Fi link under the VPN and tells you within seconds when it is stranded. It keeps a private log of outages. On Samsung phones it can fix the problem with one tap, or automatically, through a routine you set up yourself, with no root, no extra privileges and no Wi-Fi.
 
 ## What it is not
 
-Not a VPN, not a speed test. It sends nothing anywhere, and it does not change your VPN settings.
+Not a VPN, not a speed test. It sends no data about you or your phone anywhere, and it does not change your VPN settings.
 
 ## Why it exists
 
@@ -54,6 +54,7 @@ Net Watch notices for you, tells you, and on a Samsung phone can trigger the tog
 ## What it does
 
 - Watches the default network and the real networks underneath a VPN. If the VPN is up but the link below it is gone or stuck, that counts as lost.
+- Optional **connection test** (off by default): Android does not test a VPN tunnel itself, so a dead tunnel can still show Connected. With the switch on, Net Watch opens a connection to a test address through whatever the phone uses, VPN included, and closes it again. You choose how often: 15 or 30 seconds, or 1, 2, 5, 10 or 15 minutes (the default is 30 seconds). Two rounds in a row, about 5 seconds apart, in which no test address answers count as a loss (three rounds if you enter only one address), with the usual wait, notice and fix. No data is sent, but whoever runs the address sees a connection from your (VPN) address. You can change the address; the default is 9.9.9.9 (Quad9, a Swiss non-profit), and 1.1.1.1 (Cloudflare) only if the first fails or does not answer within a second. Both are numbers, so the test needs no name lookup; enter a name instead if you also want to notice when only name lookup is broken. An address that has never answered never raises an alert. The test does not run while the phone is asleep.
 - While airplane mode is on, and while a routine fix runs, a loss is not an outage and raises no alert. After a wait you choose (none, 5, 10 or 30 seconds; the default is 10) it posts one notice per outage: "Network connection lost". With no wait, short drops will raise alerts.
 - The notice has a button. On a Samsung phone with the routine set up, **Go** opens the small Net Watch Fix app, and your Samsung routine turns airplane mode on for a few seconds so the phone registers on the cell network again. On any other phone, or without the routine, the button opens the system network panel.
 - Optional **automatic fix** (off by default, Samsung routine only): once the wait has passed, Net Watch opens Net Watch Fix for you (not while Wi-Fi is asking for a sign-in page: you are still alerted, and the log says so). At most 3 runs an hour, a 5 minute pause that doubles after each failed run, and it is skipped during a call or when airplane mode is already on. In the background it needs the optional "appear on top" permission.
@@ -118,13 +119,14 @@ Opening Net Watch Fix is harmless if no routine exists. Automatic runs are limit
 | Permission | Why |
 |---|---|
 | ACCESS_NETWORK_STATE | see whether the connection is up |
+| INTERNET | only for the optional connection test, off by default. With the test off, Net Watch makes no connections |
 | POST_NOTIFICATIONS | show the notices |
 | FOREGROUND_SERVICE, FOREGROUND_SERVICE_SPECIAL_USE | keep watching in the background |
 | RECEIVE_BOOT_COMPLETED | optional start when the phone starts |
 | WAKE_LOCK | keep the phone awake for the few seconds of a wait or a fix, so its timer fires on time with the screen off |
 | SYSTEM_ALERT_WINDOW | optional, you grant it: lets the automatic fix start Net Watch Fix from the background. Net Watch never draws an overlay |
 
-There is no INTERNET permission. Settings and the log stay in the app's private storage, and are excluded from Android backup and device-to-device transfer.
+Settings and the log stay in the app's private storage, and are excluded from Android backup and device-to-device transfer.
 
 ### The connection log
 
@@ -137,7 +139,8 @@ The log records events only, not a constant poll. Each entry has the local time,
 - Android may refuse to start another app from the background; without the optional "appear on top" permission the automatic fix only tells you to tap Go.
 - Airplane mode briefly disconnects Bluetooth devices.
 - Mobile data and Wi-Fi lines show the setting changed, not who changed it (a change during airplane mode or a fix is marked).
-- A VPN whose tunnel has died while the link underneath it is fine can still show Connected, because Android does not test the tunnel itself.
+- A VPN whose tunnel has died while the link underneath it is fine can still show Connected, because Android does not test the tunnel itself. Switch on the connection test to catch this.
+- The connection test is only as good as its address: if every test address is down or blocked, that looks like a loss.
 - It cannot tell why a connection died, only that it did.
 
 ## Build

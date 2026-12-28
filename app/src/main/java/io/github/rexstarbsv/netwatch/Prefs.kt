@@ -10,6 +10,16 @@ object Prefs {
     fun setGraceSec(c: Context, v: Int) = p(c).edit().putInt("grace", v).apply()
     fun onBoot(c: Context) = p(c).getBoolean("boot", true)
     fun setOnBoot(c: Context, v: Boolean) = p(c).edit().putBoolean("boot", v).apply()
+    /** The optional connection test: the only thing in Net Watch that uses the network. Off unless switched on. */
+    fun test(c: Context) = p(c).getBoolean("test", false)
+    fun setTest(c: Context, v: Boolean) = p(c).edit().putBoolean("test", v).apply()
+    fun testEverySec(c: Context) = p(c).getInt("test_every", TestJudge.DEFAULT_SEC)
+    fun setTestEverySec(c: Context, v: Int) = p(c).edit().putInt("test_every", v).apply()
+    fun testAddress(c: Context): String = p(c).getString("test_address", TestAddress.DEFAULT) ?: TestAddress.DEFAULT
+    fun setTestAddress(c: Context, v: String) = p(c).edit().putString("test_address", v).apply()
+    /** Whether the current addresses have ever answered. */
+    fun testProven(c: Context) = p(c).getString("test_proven", null) == testAddress(c)
+    fun setTestProven(c: Context, address: String) = p(c).edit().putString("test_proven", address).apply()
     fun logFirst(c: Context) = p(c).getBoolean("log_first", false)
     fun setLogFirst(c: Context, v: Boolean) = p(c).edit().putBoolean("log_first", v).apply()
 }

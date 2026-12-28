@@ -16,7 +16,7 @@ Please do not send connection logs or screenshots that contain personal details.
 - Anything that leaks the connection log or the settings to another app or person.
 - Anything that bypasses the lock-screen guard on the Go notification button.
 
-Net Watch has no INTERNET permission by design. A way to make it send data off the phone is also in scope.
+Net Watch uses the network only for its optional connection test, which is off by default and sends no data. Any connection while the test is off, or a way to make it send data off the phone, is also in scope.
 
 Out of scope: opening Net Watch Fix, by any app or by hand, is by design (it only triggers the owner's own routine and does nothing without one); problems in Samsung's Modes and Routines itself (report those to Samsung), problems that need a rooted or already compromised phone, and the fact that Android does not let an ordinary app toggle radios.
 

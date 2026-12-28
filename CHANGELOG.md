@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.1.0
+
+- New optional connection test, off by default. Android can keep reporting a connection when a VPN tunnel has died or a link has stalled, and Net Watch then noticed nothing. With the test on, Net Watch opens a connection to a test address and closes it again; two rounds in a row, about 5 seconds apart, in which no test address answers count as a loss (three rounds if you enter only one address). You choose how often it tests (15 seconds to 15 minutes; 30 seconds unless you change it) and which address it uses. No data is sent.
+- For this test Net Watch now has the INTERNET permission, which earlier versions did not have. With the test off it makes no connections.
+
 ## 1.0.4
 
 - The connection log has a "Run fix" button, next to Share log and Clear log (Samsung phones with Net Watch Fix installed), so you can run the fix without waiting for an alert. It works even when "Network settings panel only" is chosen, and shows "Fixing..." until the outcome is logged. Without Net Watch Fix it opens the setup guide; on other phones it opens Network settings.

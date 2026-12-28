@@ -15,7 +15,7 @@ Dependencies are pinned by checksum in `gradle/verification-metadata.xml`. If yo
 
 ## Rules that do not bend
 
-- No INTERNET permission, ever. Net Watch must not be able to send anything off the phone.
+- The optional connection test is the only thing that may use the network. It stays off by default, sends no data, and goes only to the address the user can see and change.
 - No analytics, ads or tracking of any kind.
 - The connection log stores events only, with no locations, network names, cell IDs or IP addresses, and stays within 30 days and 2,000 entries.
 - The automatic fix must never loop, and must keep its limits (3 runs an hour, a growing pause after failures, skipped during a call).

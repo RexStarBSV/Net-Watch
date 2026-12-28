@@ -17,6 +17,9 @@ class MainActivity : Activity() {
     private lateinit var status: TextView
     private lateinit var notif: TextView
     private lateinit var vpnText: TextView
+    private lateinit var testText: TextView
+    private lateinit var testButton: Button
+    private lateinit var testEvery: Spinner
     private var autoSwitch: Switch? = null
     private var companionText: TextView? = null
     private var overlayText: TextView? = null
@@ -89,6 +92,34 @@ class MainActivity : Activity() {
             isChecked = Prefs.logFirst(this@MainActivity)
             setOnCheckedChangeListener { _, on -> Prefs.setLogFirst(this@MainActivity, on) }
         }, lp(pad))
+
+        root.addView(Switch(this).apply {
+            text = "Test the connection for real: open a connection to a test address and close it again. " +
+                "Finds a VPN that looks connected but lets nothing through. This is the only thing in Net Watch that uses the network."
+            isChecked = Prefs.test(this@MainActivity)
+            setOnCheckedChangeListener { _, on -> Prefs.setTest(this@MainActivity, on); WatchService.refreshTest(); refresh() }
+        }, lp(pad))
+        val every = TestJudge.CHOICES_SEC
+        testEvery = Spinner(this)
+        testEvery.adapter = themedAdapter(every.map { TestJudge.everyText(it) })
+        testEvery.setSelection(every.indexOf(Prefs.testEverySec(this)).let { if (it < 0) every.indexOf(TestJudge.DEFAULT_SEC) else it })
+        testEvery.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(p: AdapterView<*>?, v: View?, pos: Int, id: Long) {
+                if (every[pos] != Prefs.testEverySec(this@MainActivity)) {
+                    Prefs.setTestEverySec(this@MainActivity, every[pos])
+                    WatchService.refreshTestEvery(this@MainActivity)
+                }
+            }
+            override fun onNothingSelected(p: AdapterView<*>?) {}
+        }
+        root.addView(testEvery, lp(pad / 4))
+        testText = TextView(this)
+        root.addView(testText, lp(pad / 4))
+        testButton = Button(this, null, android.R.attr.borderlessButtonStyle).apply {
+            text = "Change the test address"
+            setOnClickListener { askTestAddress() }
+        }
+        root.addView(testButton)
 
         if (samsung) addSamsungSection(root, pad)
         else root.addView(TextView(this).apply {
@@ -173,6 +204,41 @@ class MainActivity : Activity() {
         root.addView(autoSwitch, lp(pad))
     }
 
+    private fun askTestAddress() {
+        val field = EditText(this).apply {
+            setText(Prefs.testAddress(this@MainActivity))
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_URI
+        }
+        val save = { v: String -> Prefs.setTestAddress(this, v); WatchService.refreshTest(); refresh() }
+        val d = android.app.AlertDialog.Builder(this).setTitle("Test address")
+            .setMessage("A number or a name, such as 9.9.9.9 or example.org:443. Without a port, 443 is used. Separate up to ${TestAddress.MAX} with commas; " +
+                "the next one is tried only when the one before fails or does not answer within a second. Whoever runs an address sees a connection from you, or from your VPN.")
+            .setView(FrameLayout(this).apply { val m = (20 * resources.displayMetrics.density).toInt(); setPadding(m, 0, m, 0); addView(field) })
+            .setPositiveButton("Save", null)
+            .setNeutralButton("Use the default") { _, _ -> save(TestAddress.DEFAULT) }
+            .setNegativeButton("Cancel", null)
+            .create()
+        d.setOnShowListener {
+            d.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                val v = field.text.toString().trim()
+                if (TestAddress.parse(v) == null) field.error = "This address is not understood" else { save(v); d.dismiss() }
+            }
+        }
+        d.show()
+    }
+
+    private fun testLine(): String {
+        val s = WatchService.testStatus
+        val at = s?.let { DateFormat.getTimeInstance().format(Date(it.second)) }
+        return "Test address: " + Prefs.testAddress(this) + "\n" + when {
+            !WatchService.running -> "Net Watch is not watching, so nothing is tested."
+            s == null -> "Not tested yet."
+            s.first -> "Last test worked at $at."
+            !Prefs.testProven(this) -> "No answer at $at. This address has never answered, so it does not count as a loss. Check the address."
+            else -> "Last test failed at $at."
+        }
+    }
+
     private fun themedAdapter(labels: List<String>): ArrayAdapter<String> {
         val tv = android.util.TypedValue()
         theme.resolveAttribute(android.R.attr.textColorPrimary, tv, true)
@@ -202,6 +268,11 @@ class MainActivity : Activity() {
             autoSwitch?.isEnabled = canAuto
             autoSwitch?.text = AUTO_TEXT + if (canAuto) "" else " (needs the Samsung routine method and Net Watch Fix installed)"
         }
+        val testing = Prefs.test(this)
+        testText.visibility = if (testing) View.VISIBLE else View.GONE
+        testButton.visibility = testText.visibility
+        testEvery.visibility = testText.visibility
+        if (testing) testText.text = testLine()
         val cmgr = getSystemService(android.net.ConnectivityManager::class.java)
         val vpn = cmgr.getNetworkCapabilities(cmgr.activeNetwork)?.hasTransport(android.net.NetworkCapabilities.TRANSPORT_VPN) == true
         vpnText.text = if (vpn) "VPN: active. Net Watch also checks the connection underneath it, so a stuck cell link is noticed even if the VPN still looks up."

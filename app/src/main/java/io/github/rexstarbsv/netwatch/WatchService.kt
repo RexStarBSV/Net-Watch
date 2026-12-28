@@ -152,7 +152,82 @@ class WatchService : Service() {
 
     private fun recompute() {
         if (!link.known(SystemClock.elapsedRealtime() - startMs)) return
-        update(link.connected())
+        val up = link.connected()
+        // A link that just came back is tested soon, so a loss found by the test also ends soon.
+        if (up && !linkWasUp) { judge.linkBack(); scheduleTest(TEST_SETTLE_MS) }
+        linkWasUp = up
+        update(up && !judge.down)
+    }
+
+    private val judge = TestJudge(false)
+    private var testOn = false
+    private var testRound = 0
+    private var testing = false
+    private var linkWasUp = false
+    private val testTask = Runnable { runTest() }
+    private val screenReceiver = object : android.content.BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) { handler.post { scheduleTest(TEST_SETTLE_MS) } }
+    }
+
+    private fun loadTest() {
+        testRound++
+        testing = false
+        testOn = Prefs.test(this)
+        judge.reset(Prefs.testProven(this))
+        judge.everyMs = Prefs.testEverySec(this) * 1000L
+        judge.needed = TestJudge.neededFor(TestAddress.parse(Prefs.testAddress(this))?.distinctBy { it.host }?.size ?: 1)
+        testStatus = null
+        handler.removeCallbacks(testTask)
+        scheduleTest(0)
+        recompute()
+    }
+
+    private fun scheduleTest(ms: Long) {
+        if (!testOn || testing) return
+        handler.removeCallbacks(testTask)
+        // No wake lock: the test never keeps the phone awake. It runs again when the screen comes on.
+        handler.postDelayed(testTask, ms)
+    }
+
+    private fun mayTest(): Boolean {
+        val pm = getSystemService(PowerManager::class.java)
+        return TestJudge.mayTest(pm.isInteractive, pm.isDeviceIdleMode, if (Build.VERSION.SDK_INT >= 33) pm.isDeviceLightIdleMode else null)
+    }
+
+    private fun canTest() = link.connected() && mayTest()
+
+    /** Right after airplane mode a failure says nothing yet; a success counts at once, so a fix that worked is seen soon. */
+    private fun failureCounts() = canTest() && gate.reason(SystemClock.elapsedRealtime(), false) == null
+
+    private fun runTest() {
+        if (!testOn || testing) return
+        val address = Prefs.testAddress(this)
+        val targets = TestAddress.parse(address)
+        if (targets == null || !canTest()) { scheduleTest(judge.nextDelayMs()); return }
+        testing = true
+        val round = testRound
+        val net = cm.activeNetwork
+        val began = SystemClock.elapsedRealtime()
+        Thread({
+            val ok = Knock.any(targets)
+            handler.post { testDone(round, address, net, ok, SystemClock.elapsedRealtime() - began) }
+        }, "NetWatch-round").apply { isDaemon = true }.start()
+    }
+
+    private fun testDone(round: Int, address: String, net: Network?, ok: Boolean, tookMs: Long) {
+        if (round != testRound) return
+        testing = false
+        if (ok) {
+            if (!judge.proven) Prefs.setTestProven(this, address)
+            judge.ok()
+            testStatus = Pair(true, System.currentTimeMillis())
+        } else if (failureCounts() && net == cm.activeNetwork) {
+            // A failure counts only if the network was the same and in use from start to end.
+            judge.failed()
+            testStatus = Pair(false, System.currentTimeMillis())
+        }
+        scheduleTest(judge.nextDelayMs(tookMs))
+        recompute()
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -201,6 +276,8 @@ class WatchService : Service() {
         registerReceiver(airplaneReceiver, android.content.IntentFilter(Intent.ACTION_AIRPLANE_MODE_CHANGED))
         startMs = SystemClock.elapsedRealtime()
         later(LinkState.STARTUP_WAIT_MS) { recompute() }
+        registerReceiver(screenReceiver, android.content.IntentFilter(Intent.ACTION_SCREEN_ON))
+        loadTest()
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -368,7 +445,7 @@ class WatchService : Service() {
         note = null
         val a = logic.onState(connected, judged ?: now)
         if (!wasLost && logic.lost) {
-            outages.began(if (link.defaultIsVpn) "VPN is up but the link underneath is lost" else "$lastKind lost")
+            outages.began(if (link.connected()) TestJudge.LOST_TEXT else if (link.defaultIsVpn) "VPN is up but the link underneath is lost" else "$lastKind lost")
         } else if (wasLost && !logic.lost) {
             outages.ended(a, since, now)
         }
@@ -430,6 +507,9 @@ class WatchService : Service() {
             RoutineBus.onOpened = null
             fixRunning = false
             try { unregisterReceiver(airplaneReceiver) } catch (e: IllegalArgumentException) { Log.w("NetWatch", "receiver was not registered") }
+            try { unregisterReceiver(screenReceiver) } catch (e: IllegalArgumentException) { Log.w("NetWatch", "screen receiver was not registered") }
+            testRound++
+            testStatus = null
             handler.removeCallbacksAndMessages(null)
             log.add(Ev.WATCH, "stopped")
             try { unregisterReceiver(wifiReceiver) } catch (e: IllegalArgumentException) { Log.w("NetWatch", "wifi receiver was not registered") }
@@ -452,6 +532,10 @@ class WatchService : Service() {
         const val ID_STOPPED = 4
         const val LOSS_DEFER_MS = 1500L
         const val RELEASE_POLL_MS = 5000L
+        const val TEST_SETTLE_MS = 2000L
+        /** The last connection test: whether it worked, and when. Null before the first one. */
+        @Volatile var testStatus: Pair<Boolean, Long>? = null
+            private set
         @Volatile var running = false
         /** Time the current outage began, or null when connected. */
         @Volatile var state: Long? = null
@@ -464,6 +548,15 @@ class WatchService : Service() {
 
         /** Applies a changed wait without restarting the service (which would log a stop and a start). */
         fun refreshGrace(c: Context) { instance?.let { it.logic.graceMs = Prefs.graceSec(c) * 1000L } }
+
+        /** Applies a changed time between tests; a loss being watched stays a loss. */
+        fun refreshTestEvery(c: Context) {
+            val ms = Prefs.testEverySec(c) * 1000L
+            instance?.let { s -> s.handler.post { s.judge.everyMs = ms; s.scheduleTest(s.judge.nextDelayMs()) } }
+        }
+
+        /** Applies the connection test switch or a changed address. */
+        fun refreshTest() { instance?.let { s -> s.handler.post { s.loadTest() } } }
 
         fun start(c: Context) = c.startForegroundService(Intent(c, WatchService::class.java))
         fun stop(c: Context) { c.stopService(Intent(c, WatchService::class.java)) }

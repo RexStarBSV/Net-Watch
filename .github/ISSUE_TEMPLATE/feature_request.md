@@ -8,4 +8,4 @@ labels: enhancement
 
 **What would you like Net Watch to do?**
 
-**Does it need any new permission?** Net Watch will never get the INTERNET permission.
+**Does it need any new permission?** The network is used only for the optional connection test.
