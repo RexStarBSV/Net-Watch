@@ -51,7 +51,7 @@ class RoutineOutcome(
     fun text(): String = when {
         airplaneOnMs != null && backIn -> "Routine fix: airplane mode on for " + LogRules.duration(airplaneOnMs) + ", back in " + LogRules.duration(backAfterMs)
         airplaneOnMs != null -> "Routine fix: airplane mode on for " + LogRules.duration(airplaneOnMs) + ", no connection after the fix"
-        backIn -> "Routine fix: back in " + LogRules.duration(ms)
+        backIn -> "Routine fix: airplane mode did not switch, back in " + LogRules.duration(ms)
         else -> "Routine fix: no change, is the routine set up?"
     }
 }

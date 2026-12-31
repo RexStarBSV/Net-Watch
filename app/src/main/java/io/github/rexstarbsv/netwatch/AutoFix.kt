@@ -16,9 +16,11 @@ data class Ctx(val airplaneOn: Boolean, val callActive: Boolean = false) {
 }
 
 class AutoFixConfig(
-    val coolDownMs: Long = 5 * 60_000L,
-    val maxRunsPerHour: Int = 3,
-    val maxDoublings: Int = 6,
+    /** After a fix that worked. */
+    val pauseMs: Long = 60_000L,
+    /** After the first fix that failed; doubles with each further one. */
+    val failPauseMs: Long = 2 * 60_000L,
+    val maxPauseMs: Long = 15 * 60_000L,
 )
 
 /** Recent automatic runs and how many in a row failed; kept in settings. */
@@ -26,8 +28,8 @@ class FixHistory(val runs: MutableList<Long> = mutableListOf(), var failures: In
 
 /**
  * Rules for the automatic fix (opening Net Watch Fix so the user's Samsung routine does the work):
- * at most 3 runs an hour, a cool-down that doubles after each failed run, and no run during a call
- * or while airplane mode is already on.
+ * a short pause after each run, one that doubles up to 15 minutes while runs fail, and no run during a
+ * call or while airplane mode is already on.
  */
 class AutoFix(
     private val cfg: AutoFixConfig = AutoFixConfig(),
@@ -35,20 +37,20 @@ class AutoFix(
     private val onHistory: (FixHistory) -> Unit = {},
 ) {
     /** A clock that went backwards counts as can-run. */
-    fun canRun(nowMs: Long): Boolean {
-        val recent = history.runs.count { nowMs - it in 0 until HOUR_MS }
-        if (recent >= cfg.maxRunsPerHour) return false
-        val last = history.runs.lastOrNull() ?: return true
-        val diff = nowMs - last
-        if (diff < 0) return true
-        return diff >= cooldownMs()
+    fun canRun(nowMs: Long): Boolean = waitMs(nowMs) == 0L
+
+    /** How long until the next run is allowed. */
+    fun waitMs(nowMs: Long): Long {
+        val diff = nowMs - (history.runs.lastOrNull() ?: return 0)
+        return if (diff < 0) 0 else maxOf(0L, cooldownMs() - diff)
     }
 
-    fun cooldownMs(): Long = cfg.coolDownMs shl minOf(history.failures, cfg.maxDoublings)
+    fun cooldownMs(): Long = if (history.failures <= 0) cfg.pauseMs
+        else minOf(cfg.failPauseMs shl minOf(history.failures - 1, 10), cfg.maxPauseMs)
 
     /** Null means go ahead (and the run is recorded); otherwise the reason to skip. */
     fun begin(nowMs: Long, ctx: Ctx): String? {
-        if (!canRun(nowMs)) return "cool-down"
+        if (!canRun(nowMs)) return COOL_DOWN
         if (ctx.airplaneOn) return "airplane mode is on"
         if (ctx.callActive) return "a call is active"
         history.runs += nowMs
@@ -62,5 +64,5 @@ class AutoFix(
         onHistory(history)
     }
 
-    companion object { const val HOUR_MS = 3_600_000L }
+    companion object { const val COOL_DOWN = "pause after the last fix" }
 }

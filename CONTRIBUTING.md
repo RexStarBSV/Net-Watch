@@ -18,7 +18,7 @@ Dependencies are pinned by checksum in `gradle/verification-metadata.xml`. If yo
 - The optional connection test is the only thing that may use the network. It stays off by default, sends no data, and goes only to the address the user can see and change.
 - No analytics, ads or tracking of any kind.
 - The connection log stores events only, with no locations, network names, cell IDs or IP addresses, and stays within 30 days and 2,000 entries.
-- The automatic fix must never loop, and must keep its limits (3 runs an hour, a growing pause after failures, skipped during a call).
+- The automatic fix must never loop, and must keep its limits (a pause after each run that grows while fixes fail, skipped during a call).
 - New logic that can be tested without a phone should come with a unit test.
 
 ## Style

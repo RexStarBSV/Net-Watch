@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.2.0
+
+- The automatic fix now works with the screen off: the screen turns on black, at the lowest brightness, for the few seconds of the fix. The phone stays locked. Needs Net Watch Fix 1.1.0.
+- No limit of 3 runs an hour any more. The pause is one minute after a fix that worked, and grows from 2 to 15 minutes after fixes that failed.
+- While the connection stays lost, the automatic fix tries again after each pause. Before, it ran once for each loss.
+- New button on the main screen, "Test with the screen off".
+- The log says whether the screen was on or off at a fix, and when airplane mode did not switch.
+
 ## 1.1.0
 
 - New optional connection test, off by default. Android can keep reporting a connection when a VPN tunnel has died or a link has stalled, and Net Watch then noticed nothing. With the test on, Net Watch opens a connection to a test address and closes it again; two rounds in a row, about 5 seconds apart, in which no test address answers count as a loss (three rounds if you enter only one address). You choose how often it tests (15 seconds to 15 minutes; 30 seconds unless you change it) and which address it uses. No data is sent.

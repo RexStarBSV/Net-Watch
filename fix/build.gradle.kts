@@ -9,8 +9,8 @@ android {
         applicationId = "io.github.rexstarbsv.netwatch.fix"
         minSdk = 29
         targetSdk = 35
-        versionCode = 12
-        versionName = "1.0.0"
+        versionCode = 14
+        versionName = "1.1.0"
     }
     // Release signing comes from the environment or ~/.gradle/gradle.properties:
     // NETWATCH_KEYSTORE, NETWATCH_KEY_ALIAS, NETWATCH_STORE_PASSWORD, NETWATCH_KEY_PASSWORD.

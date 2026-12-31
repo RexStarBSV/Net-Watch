@@ -32,7 +32,8 @@ class MainActivity : Activity() {
     }
 
     private val AUTO_TEXT = "Fix it automatically: after the wait, open Net Watch Fix so your Samsung routine turns airplane mode on " +
-        "for a few seconds. At most 3 times an hour, the pause grows after each failure; skipped during a call. " +
+        "for a few seconds. While the connection stays lost it tries again, with a pause that grows to 15 minutes; skipped during a call. " +
+        "With the screen off, the screen turns on black for it. " +
         "Needs 'appear on top' to work in the background."
 
     override fun onCreate(b: Bundle?) {
@@ -202,6 +203,16 @@ class MainActivity : Activity() {
             setOnCheckedChangeListener { _, on -> AutoPrefs.setAuto(this@MainActivity, on) }
         }
         root.addView(autoSwitch, lp(pad))
+        root.addView(Button(this).apply {
+            text = "Test with the screen off"
+            setOnClickListener {
+                Toast.makeText(this@MainActivity, when {
+                    !FixApp.installed(this@MainActivity) -> "Install the Net Watch Fix app first."
+                    !WatchService.testScreenOff() -> "Switch on \"Watch the connection\" first."
+                    else -> "Turn the screen off now. The fix runs in 30 seconds; the result is in the connection log."
+                }, Toast.LENGTH_LONG).show()
+            }
+        }, lp(pad / 2))
     }
 
     private fun askTestAddress() {

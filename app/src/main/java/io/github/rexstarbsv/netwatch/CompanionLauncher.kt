@@ -13,21 +13,22 @@ object FixApp {
     const val PKG = "io.github.rexstarbsv.netwatch.fix"
     const val GATED_ENTRY = "$PKG.FromNetWatch"
     const val EXTRA_HOLD = "hold_sec"
+    const val EXTRA_DARK = "dark"
 
     fun installed(c: Context): Boolean = try {
         c.packageManager.getPackageInfo(PKG, 0); true
     } catch (e: PackageManager.NameNotFoundException) { false }
 
     /** Explicit component: no other app can answer it. */
-    fun intent(holdSec: Int): Intent = Intent().setClassName(PKG, GATED_ENTRY)
-        .putExtra(EXTRA_HOLD, holdSec).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    fun intent(holdSec: Int, dark: Boolean = false): Intent = Intent().setClassName(PKG, GATED_ENTRY)
+        .putExtra(EXTRA_HOLD, holdSec).putExtra(EXTRA_DARK, dark).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
 
     /** Starts the companion and tells a running Net Watch service so it follows the outcome. False when it is not installed. */
-    fun launch(c: Context, from: String = "Go"): Boolean {
+    fun launch(c: Context, from: String = "Go", dark: Boolean = false): Boolean {
         if (!installed(c)) return false
         val hold = AutoPrefs.holdSec(c)
         return try {
-            c.startActivity(intent(hold))
+            c.startActivity(intent(hold, dark))
             if (WatchService.running) RoutineBus.onOpened?.invoke(hold * 1000L, from)
             else EventLog.get(c).add(Ev.FIX, "Routine fix: Net Watch Fix opened (not watching, so the outcome is not followed)")
             true

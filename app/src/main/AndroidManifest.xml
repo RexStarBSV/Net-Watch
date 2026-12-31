@@ -36,6 +36,7 @@
         <activity android:name=".LogActivity" android:exported="false" />
         <activity android:name=".GuideActivity" android:exported="false" />
         <activity android:name=".GoActivity" android:exported="false" android:theme="@style/NetWatchGo" android:excludeFromRecents="true" android:taskAffinity="" />
+        <activity android:name=".CoverActivity" android:exported="false" android:theme="@style/NetWatchBlack" android:excludeFromRecents="true" android:taskAffinity="" android:showWhenLocked="true" android:turnScreenOn="true" />
         <service
             android:name=".WatchService"
             android:exported="false"

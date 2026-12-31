@@ -57,7 +57,7 @@ Net Watch notices for you, tells you, and on a Samsung phone can trigger the tog
 - Optional **connection test** (off by default): Android does not test a VPN tunnel itself, so a dead tunnel can still show Connected. With the switch on, Net Watch opens a connection to a test address through whatever the phone uses, VPN included, and closes it again. You choose how often: 15 or 30 seconds, or 1, 2, 5, 10 or 15 minutes (the default is 30 seconds). Two rounds in a row, about 5 seconds apart, in which no test address answers count as a loss (three rounds if you enter only one address), with the usual wait, notice and fix. No data is sent, but whoever runs the address sees a connection from your (VPN) address. You can change the address; the default is 9.9.9.9 (Quad9, a Swiss non-profit), and 1.1.1.1 (Cloudflare) only if the first fails or does not answer within a second. Both are numbers, so the test needs no name lookup; enter a name instead if you also want to notice when only name lookup is broken. An address that has never answered never raises an alert. The test does not run while the phone is asleep.
 - While airplane mode is on, and while a routine fix runs, a loss is not an outage and raises no alert. After a wait you choose (none, 5, 10 or 30 seconds; the default is 10) it posts one notice per outage: "Network connection lost". With no wait, short drops will raise alerts.
 - The notice has a button. On a Samsung phone with the routine set up, **Go** opens the small Net Watch Fix app, and your Samsung routine turns airplane mode on for a few seconds so the phone registers on the cell network again. On any other phone, or without the routine, the button opens the system network panel.
-- Optional **automatic fix** (off by default, Samsung routine only): once the wait has passed, Net Watch opens Net Watch Fix for you (not while Wi-Fi is asking for a sign-in page: you are still alerted, and the log says so). At most 3 runs an hour, a 5 minute pause that doubles after each failed run, and it is skipped during a call or when airplane mode is already on. In the background it needs the optional "appear on top" permission.
+- Optional **automatic fix** (off by default, Samsung routine only): once the wait has passed, Net Watch opens Net Watch Fix for you (not while Wi-Fi is asking for a sign-in page: you are still alerted, and the log says so). While the connection stays lost it tries again, one minute after a fix that worked and with a pause that grows from 2 to 15 minutes after fixes that failed. It is skipped during a call or when airplane mode is already on. In the background it needs the optional "appear on top" permission.
 - Net Watch never assumes a fix worked: it keeps watching and logs "back in N s" or "no change".
 - A **connection log** of events (lost, restored with the outage length, brief drops, fix attempts and their outcome, airplane mode on and off, mobile data and Wi-Fi switched on or off, the mobile network gone or back, watching started or stopped, start at boot). Airplane mode is never counted as an outage. If you mostly use the log, the switch "Always open with the log" opens it first.
 - Only a small tray icon shows while watching.
@@ -112,7 +112,7 @@ The choice survives a restart. Run the routine again after a factory reset, or i
 
 ### Notes
 
-Opening Net Watch Fix is harmless if no routine exists. Automatic runs are limited to 3 an hour with a growing pause after failures, and are skipped during a call or when airplane mode is already on. Android does not let an app start another app from the background unless it has the optional permission "Allow Net Watch to appear on top" (a button on the main screen). Net Watch never draws anything on top of other apps. Without that permission the automatic fix only tells you to tap Go. The automatic fix has been tested with the phone unlocked. Net Watch Fix is set to show over the lock screen without unlocking the phone; how that behaves with a locked phone is still to be confirmed on a phone.
+Opening Net Watch Fix is harmless if no routine exists. While the connection stays lost, the automatic fix tries again: one minute after a fix that worked, and after fixes that failed with a pause that grows from 2 to 15 minutes. It is skipped during a call or when airplane mode is already on. Android does not let an app start another app from the background unless it has the optional permission "Allow Net Watch to appear on top" (a button on the main screen). Net Watch never draws anything on top of other apps. Without that permission the automatic fix only tells you to tap Go. With the screen off, Net Watch first turns the screen on, black and at the lowest brightness, because a routine sees an app as opened only on a screen that is on. The phone stays locked and the screen goes off again by itself; a touch closes the black screen. "Test with the screen off" on the main screen tries this out.
 
 ## Permissions and privacy
 
@@ -137,6 +137,7 @@ The log records events only, not a constant poll. Each entry has the local time,
 - The tray icon belongs to the quiet "Net Watch" notice: Android shows no icon without it. If you swipe the notice away, Net Watch puts it back at once, silently, so the icon stays while watching. To remove both, turn watching off.
 - The routine fix works only on Samsung phones with Modes and Routines, and depends on Samsung undoing the routine's action when Net Watch Fix closes.
 - Android may refuse to start another app from the background; without the optional "appear on top" permission the automatic fix only tells you to tap Go.
+- With the screen off the automatic fix has worked in tests and in a real loss on the phone named above. A loss after the phone has been idle for hours, for example at night, has not been seen yet.
 - Airplane mode briefly disconnects Bluetooth devices.
 - Mobile data and Wi-Fi lines show the setting changed, not who changed it (a change during airplane mode or a fix is marked).
 - A VPN whose tunnel has died while the link underneath it is fine can still show Connected, because Android does not test the tunnel itself. Switch on the connection test to catch this.
@@ -173,13 +174,13 @@ MIT, see LICENSE. Copyright 2026 RexStarBSV.
 ## Screens
 
 <p align="center">
-  <img src="docs/images/screen-main.png" width="300" alt="Net Watch main screen: Connected, watching on, no wait, start when the phone starts, always open with the log, automatic Samsung routine fix, version 1.0.3 build 18">
+  <img src="docs/images/screen-main.png" width="300" alt="Net Watch main screen: Connected, watching on, no wait, start when the phone starts, always open with the log, connection test every 30 seconds, automatic Samsung routine fix, the button Test with the screen off, version 1.2.0 build 24">
 </p>
 
 <br><br>
 
 <p align="center">
-  <img src="docs/images/screen-log.png" width="300" alt="Net Watch connection log on an Android 14 emulator: the buttons Run fix, Share log and Clear log on one row, then Net Watch Fix opened from the log screen, airplane mode on for one second and the connection back in one second, version 1.0.4 build 19">
+  <img src="docs/images/screen-log.png" width="300" alt="Net Watch connection log: the buttons Run fix, Share log and Clear log on one row, then a loss found by the connection test, Net Watch Fix opened by the automatic fix, airplane mode on for one second and the connection back in 3 seconds, version 1.2.0 build 24">
 </p>
 
 <br><br>

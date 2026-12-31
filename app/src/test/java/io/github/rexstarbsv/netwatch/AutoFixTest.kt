@@ -11,20 +11,22 @@ class AutoFixTest {
         assertNull(f.begin(0, ctx)); assertEquals(listOf(0L), f.history.runs)
     }
 
-    @Test fun atMostThreeRunsPerHour() {
-        val f = AutoFix(AutoFixConfig(coolDownMs = 1000))
-        for (t in listOf(0L, 10_000L, 20_000L)) { assertNull(f.begin(t, ctx)) }
-        assertEquals("cool-down", f.begin(3_000_000, ctx))
-        assertNull(f.begin(3_600_001 + 20_000, ctx))
+    @Test fun fixesThatWorkMayRunEveryMinute() {
+        val f = AutoFix()
+        for (i in 0L..20L) { assertNull(f.begin(i * 60_000, ctx)); f.finish(true) }
+        assertEquals(AutoFix.COOL_DOWN, f.begin(20 * 60_000 + 59_999, ctx))
+        assertEquals(1L, f.waitMs(20 * 60_000 + 59_999))
     }
 
     @Test fun coolDownDoublesAfterEachFailure() {
         val f = AutoFix()
         f.begin(0, ctx); f.finish(false)
-        assertEquals(600_000L, f.cooldownMs())
-        assertFalse(f.canRun(599_999)); assertTrue(f.canRun(600_000))
-        f.begin(600_000, ctx); f.finish(false)
-        assertEquals(1_200_000L, f.cooldownMs())
+        assertEquals(120_000L, f.cooldownMs())
+        assertFalse(f.canRun(119_999)); assertTrue(f.canRun(120_000))
+        f.begin(120_000, ctx); f.finish(false)
+        assertEquals(240_000L, f.cooldownMs())
+        repeat(50) { f.finish(false) }
+        assertEquals(900_000L, f.cooldownMs())
     }
 
     @Test fun successResetsBackoff() {
@@ -101,7 +103,7 @@ class RoutineWindowTest {
     @Test fun backWithoutAirplaneWhenAlreadyLost() {
         val t = RoutineTracker(hold); t.begin(1000, true, lostAtOpen = true)
         val o = t.onConnected(9000)!!
-        assertTrue(o.backIn); assertTrue(o.counted); assertEquals("Routine fix: back in 8 s", o.text())
+        assertTrue(o.backIn); assertTrue(o.counted); assertEquals("Routine fix: airplane mode did not switch, back in 8 s", o.text())
         assertFalse(t.active)
     }
 

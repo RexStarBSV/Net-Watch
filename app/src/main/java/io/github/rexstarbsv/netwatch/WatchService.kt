@@ -62,6 +62,22 @@ class WatchService : Service() {
         }
     }
     private var routineAuto = false
+    /** Who asked for a fix that waits for the black screen, or null. */
+    private var waitingForCover: String? = null
+    private var skipLogged: String? = null
+    private val testFix = Runnable {
+        val ctx = readCtx()
+        val no = when {
+            !Settings.canDrawOverlays(this) -> "it needs \"Allow Net Watch to appear on top\""
+            ctx.callActive -> "a call is active"
+            ctx.airplaneOn -> "airplane mode is on"
+            tracker.active || waitingForCover != null -> "a fix is already running"
+            !openFix("test") -> "Net Watch Fix could not be started"
+            else -> null
+        }
+        if (no != null) log.add(Ev.FIX, "Test: not run, $no")
+    }
+    private val retryTask = Runnable { if (logic.lost && logic.alertShown && !tracker.active && waitingForCover == null) autoFixNow() }
     private val routineTimeout = Runnable { tracker.expire(SystemClock.elapsedRealtime())?.let { routineDone(it) } }
     private val outages = OutageLogger { e, d, dur, at -> log.add(e, d, dur, at) }
     @Volatile private var lastKind = "network"
@@ -166,7 +182,7 @@ class WatchService : Service() {
     private var linkWasUp = false
     private val testTask = Runnable { runTest() }
     private val screenReceiver = object : android.content.BroadcastReceiver() {
-        override fun onReceive(context: Context, intent: Intent) { handler.post { scheduleTest(TEST_SETTLE_MS) } }
+        override fun onReceive(context: Context, intent: Intent) { handler.post { scheduleTest(TEST_SETTLE_MS); retryTask.run() } }
     }
 
     private fun loadTest() {
@@ -377,12 +393,15 @@ class WatchService : Service() {
         }
         val skip = autoFix().begin(System.currentTimeMillis(), readCtx())
         if (skip != null) {
+            retryLater(if (skip == AutoFix.COOL_DOWN) autoFix().waitMs(System.currentTimeMillis()) else RETRY_MS)
+            if (skip == skipLogged) return
+            skipLogged = skip
             log.add(Ev.FIX, "Auto: routine fix skipped, $skip")
             if (skip == "a call is active") info(ID_AUTO, "Net Watch did not run the routine fix: a call is active")
             return
         }
         routineAuto = true
-        if (!FixApp.launch(this)) {
+        if (!openFix("auto")) {
             routineAuto = false
             autoFix().finish(false)
             log.add(Ev.FIX, "Auto: routine fix could not start Net Watch Fix (is it installed?)")
@@ -390,12 +409,47 @@ class WatchService : Service() {
         }
     }
 
+    /** The automatic fix, if it is on and can work now. While the outage lasts it is tried again after each pause. */
+    private fun autoFixNow() {
+        if (!AutoPrefs.auto(this) || !FixMethod.canAutomate(methodNow())) return
+        val skip = link.autoFixSkipReason()
+        if (skip == null) startRoutineAuto() else if (skip != skipLogged) { skipLogged = skip; log.add(Ev.FIX, "Auto: $skip") }
+        if (skip != null) retryLater(RETRY_MS)
+    }
+
+    /** A long wait does not keep the phone awake; the retry then also comes when the screen turns on. */
+    private fun retryLater(ms: Long) {
+        handler.removeCallbacks(retryTask)
+        if (ms <= RETRY_AWAKE_MS) later(ms, retryTask) else handler.postDelayed(retryTask, ms)
+    }
+
+    private fun screenOn() = getSystemService(PowerManager::class.java).isInteractive
+
+    /** Opens Net Watch Fix; with the screen off, a black screen goes first (see [CoverActivity]). */
+    private fun openFix(from: String): Boolean {
+        if (screenOn()) return FixApp.launch(this, "$from, screen on")
+        if (!FixApp.installed(this)) return false
+        waitingForCover = from
+        startActivity(Intent(this, CoverActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        later(COVER_WAIT_MS) { coverReady("no black screen") }
+        return true
+    }
+
+    private fun coverReady(how: String) {
+        val from = waitingForCover ?: return
+        waitingForCover = null
+        if (FixApp.launch(this, "$from, screen off, $how", dark = true)) return
+        if (routineAuto) autoFix().finish(false)
+        routineAuto = false
+        log.add(Ev.FIX, "Routine fix: Net Watch Fix could not be started")
+    }
+
     private fun routineOpened(holdMs: Long, from: String) {
         val auto = routineAuto
         routineAuto = false
         tracker = RoutineTracker(holdMs)
         tracker.begin(SystemClock.elapsedRealtime(), auto, logic.lost)
-        log.add(Ev.FIX, "Routine fix: Net Watch Fix opened (" + (if (auto) "auto" else from) + ")")
+        log.add(Ev.FIX, "Routine fix: Net Watch Fix opened ($from)")
         handler.removeCallbacks(routineTimeout)
         later(tracker.windowMs(), routineTimeout)
     }
@@ -407,6 +461,7 @@ class WatchService : Service() {
         // A successful Go also clears the automatic failure count.
         if (o.counted) autoFix().finish(o.backIn) else if (o.backIn) autoFix().finish(true)
         info(ID_AUTO, o.text())
+        if (!o.backIn && logic.lost) retryLater(autoFix().waitMs(System.currentTimeMillis()))
         handler.post { recompute() }
     }
 
@@ -461,12 +516,10 @@ class WatchService : Service() {
             Action.CANCEL_ALERT -> handler.removeCallbacks(graceTask)
             Action.SHOW_LOST -> {
                 outages.qualified(logic.lostSinceMs); AutoPrefs.setOpenOutage(this, logic.lostSinceMs); showLost()
-                if (AutoPrefs.auto(this) && FixMethod.canAutomate(methodNow())) {
-                    val skip = link.autoFixSkipReason()
-                    if (skip != null) log.add(Ev.FIX, "Auto: $skip") else startRoutineAuto()
-                }
+                skipLogged = null
+                autoFixNow()
             }
-            Action.SHOW_RESTORED -> { handler.removeCallbacks(graceTask); AutoPrefs.setOpenOutage(this, null); showRestored() }
+            Action.SHOW_RESTORED -> { handler.removeCallbacks(graceTask); handler.removeCallbacks(retryTask); AutoPrefs.setOpenOutage(this, null); showRestored() }
             Action.NONE -> {}
         }
     }
@@ -545,6 +598,23 @@ class WatchService : Service() {
         @Volatile var fixRunning = false
             private set
         @Volatile private var instance: WatchService? = null
+        /** The pause before a retry that is short enough to keep the phone awake for. */
+        const val RETRY_AWAKE_MS = 2 * 60_000L
+        const val RETRY_MS = 60_000L
+        const val COVER_WAIT_MS = 3000L
+        const val TEST_WAIT_MS = 30_000L
+
+        /** The black screen of [CoverActivity] is showing. */
+        fun coverIsUp() { instance?.coverReady("black screen") }
+
+        /** Runs the fix in 30 seconds, whatever the connection is. False when Net Watch is not watching. */
+        fun testScreenOff(): Boolean {
+            val s = instance ?: return false
+            s.handler.removeCallbacks(s.testFix)
+            s.later(TEST_WAIT_MS, s.testFix)
+            s.log.add(Ev.FIX, "Test: the fix runs in 30 seconds")
+            return true
+        }
 
         /** Applies a changed wait without restarting the service (which would log a stop and a start). */
         fun refreshGrace(c: Context) { instance?.let { it.logic.graceMs = Prefs.graceSec(c) * 1000L } }
